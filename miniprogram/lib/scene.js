@@ -1,5 +1,5 @@
 const {theme,mix,seed}=require('./tone')
-const {rect,center,round}=require('./geometry')
+const {rect}=require('./geometry')
 const drawLandmark=require('./landmark')
 const TAU=2*Math.PI
 function stage(ctx,w,h,m,weather,angle,zoom,fast=false) {

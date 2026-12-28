@@ -9,7 +9,7 @@
 1. 点左上角的城市，输入 **heb**，选择“哈尔滨”，点「天气演示 → 下雪」。选择「天津 → 落日」可看天津之眼；「苏州 → 下雨」可看金鸡湖。
 2. 用鼠标左右拖动旋转街区，滚轮缩放，点回转箭头复位。手机上为横向拖动和双指缩放。点暂停可以停止自动动画。
 3. 点击下方不同小时，观察天空、窗灯和天气的变化。试试重庆夜景、杭州落日、成都下雨。
-4. 点「返回当前天气」请求在线接口。没有网络或被浏览器限制时可继续演示。国内优先，搜索框支持中文、拼音、拼音首字母及省市连写。演示模式只查本地。在线模式输入至少两个字符且未精确命中国内中文名时，会向地名服务查询补充结果。
+4. 点「返回当前天气」请求在线接口。没有网络或被浏览器限制时可继续演示。国内优先，搜索框支持中文、拼音、拼音首字母及省市连写。演示模式只查本地。在线模式精确命中原生城市（中文、拼音、首字母或英文名）不发网络请求；未精确命中且至少输入两个字符时，才会向地名服务查询补充结果。
 
 HTML 使用相同的 WXML 页面结构、样式、天气逻辑和 Canvas 绘制代码，通过一个轻量适配器运行。它不是微信真机环境。微信工程默认启动在线模式；浏览器预览默认启动演示模式。
 
@@ -18,39 +18,46 @@ HTML 使用相同的 WXML 页面结构、样式、天气逻辑和 Canvas 绘制�
 - **376 个国内天气参考点，34 个省级分组**。包含各地城市及一部分区县、城镇与旅行目的地；不是 376 个独立实景模型，不等于所有区县全覆盖。海外 10 个精选取景点也保留。手工整理的经纬度是城市或景点附近的近似值，只用于天气与模型取景，不作为导航依据。精确地名、拼音和首字母依次匹配；同音如 suzhou（苏州 / 宿州）、taizhou（泰州 / 台州）用地区区分；支持「湖北省武汉市」「sjz」「石家庄」。
 - 新增六类城市造型：天津之眼、哈尔滨索菲亚教堂、重庆朝天门建筑群、苏州东方之门、成都安顺廊桥、青岛栈桥。石家庄加入电视塔造型，海边城市可使用滨水街区。建筑是风格化示意而非测绘成果；网络瓦片可用时叠在简化地图上。
 - **天气约 520 ms 渐变，城市约 360 ms 切换**。支持离屏画布时优先使用上一帧快照；背景经 CSS 过渡。拖动打断切换、松手短惯性、复位沿最短角度回转。暂停冻结动画时间，切到后台停止帧循环，不把后台时间补回画面。
-- **渲染优化**：每帧合并触控输入，静止视角复用离屏建筑层；拖动阶段减少逐窗绘制、树、阴影与屋顶装饰，稳定后恢复。持续慢帧时减少粒子并限制绘制频率，恢复时逐档调回。单个画布最大约 92 万像素，像素比上限 2；不支持离屏绘制时降为轻量画面，可能没有画布淡化。默认目标约 60 帧，降级目标约 30 帧，**均非实测承诺**。
+- **渲染优化**：每帧合并触控输入，静止视角复用离屏建筑层；拖动阶段减少逐窗绘制、树、阴影与屋顶装饰，稳定后恢复。持续慢帧时减少粒子并限制绘制频率，恢复时逐档调回。无交互 5 秒后静止画面自动降为约 30 帧/秒以省电，任何拖动、缩放、复位或天气切换立即恢复满帧；云层渐变按画布上下文缓存。单个画布最大约 92 万像素，像素比上限 2；不支持离屏绘制时降为轻量画面，可能没有画布淡化。默认目标约 60 帧，降级目标约 30 帧，**均非实测承诺**。
 - 这里的「国内优先」是地点数据、检索、场景和接入选项的优化，不代表在内地所有网络均可直连境外地名、天气和地图接口。未配置国内服务时，微信端仍使用上一版 Open-Meteo；如无法连通会提示无实况，演示入口始终可用。
 
 ## 微信开发者工具
 
 1. 解压，打开[微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html)。选“小程序 → 导入”，选择 **含 project.config.json 的 Weather-City 文件夹**，不是单独的 miniprogram 文件夹。
-2. 项目占位 AppID 为 `touristappid`。如当前工具不接受，界面选择可用的测试号或填入你自己的小程序 AppID。以工具可用的近期稳定基础库为准，建议 3.x。**不需要安装 npm、构建 npm 或开通云开发。**
+2. 项目 `project.config.json` 的 AppID 为 `wx5cb19c251351c841`，正式使用前请替换为你自己的小程序 AppID 或测试号。`project.private.config.json` 只保留在本机，已通过 `.gitignore` 排除，不再入库。以工具可用的近期稳定基础库为准，建议 3.x。**不需要安装 npm、构建 npm 或开通云开发。**
 3. 点击编译。顶端显示“正在更新”或“暂无实况”不影响模型操作。可先点「天气演示」离线检查交互。不要把演示模式解释成实时接口成功。
-4. 在线访问要在微信公众平台对应小程序后台配置 **request 合法域名**，并在工具中刷新项目设置。按平台实际允许配置的域名和 HTTPS 证书要求执行，**无法满足条件时使用下方自有域名接入**。不在工程中关闭 URL 校验。
+4. 在线访问要在微信公众平台对应小程序后台配置 **request 合法域名**，并在工具中刷新项目设置。按平台实际允许配置的域名和 HTTPS 证书要求执行，**无法满足条件时使用下方自有域名接入**。工程保持 `urlCheck: true`，不在项目配置中关闭 URL 校验。
 
 | 用途 | 默认 HTTPS 请求域名 |
 |---|---|
 | 地名检索 | https://geocoding-api.open-meteo.com |
-| 当前及逐时天气 | https://api.open-meteo.com |
+| 当前、逐时与多日天气 | https://api.open-meteo.com |
+| 空气质量（默认） | https://air-quality-api.open-meteo.com |
 | 街区矢量瓦片 | https://tiles.openfreemap.org |
 
 5. 选中城市后观察是否出现当地日期、时间及“当前天气”或“最近更新”。点击地图下方的「城市示意 / 地图轮廓」查看数据状态；若底图服务失败、没有建筑或瓦片未正确解压，不能将示意画面作为实际地理数据。面向发行时需再次核验微信服务类目、地区可达性、地图及天气数据使用条件、必要的隐私告知和资质。没有运行工具真机预览前，不要将此工程当成已上线版本。
 
 ## 画面与数据是两件事
 
-- **天气**：按城市取景点的 WGS84 经纬度请求 Open-Meteo。current 是格点天气模式计算结果，并非现场相机或专属气象站实时观测。温度摄氏度、风速 km/h、相对湿度 %；当地时区由接口返回。预报取未来最多 12 个整点；刚过午夜、高低温和日出日落按当地日期关联。城市中心的天气不能代表全市每个街道。
+- **天气**：按城市取景点的 WGS84 经纬度请求 Open-Meteo。current 是格点天气模式计算结果，并非现场相机或专属气象站实时观测。温度摄氏度、风速 km/h、相对湿度 %；当地时区由接口返回。预报取未来最多 12 个整点，并请求 5 天日预报（界面最多展示解码出的 7 天，实际由上游返回长度决定）；刚过午夜、高低温和日出日落按当地日期关联。城市中心的天气不能代表全市每个街道。
+- **多日预报与日出日落**：展示日期（今天/明天/星期）、天气图标与中文现象、最高/最低温、降水概率；当前取景点显示当地今日日出与日落时间。演示数据为稳定的虚构数值。
+- **空气质量**：默认使用 Open-Meteo air-quality 的 `us_aqi` 与 `pm2_5`（美国 EPA 0–500 分级，中文等级：优/良/轻度污染/中度污染/重度污染/严重污染）；国内网关模式改用和风 `/airquality/v1/current`，只采纳 `us-epa` 指数，不与 `qaqi`（0–10 标度）混用。空气请求独立降级，失败不影响主天气，也不改变天气缓存时间戳；指标行显示 AQI 与等级，底部显示 PM2.5。
+- **气象预警**：只有配置了国内网关（和风 `/weatheralert/v1/current`）才请求；Open-Meteo 不提供预警。按红、橙、黄、蓝排序取最多 4 条，点击展开描述；未知颜色按蓝色兜底，缺少有效期字段时不猜测。未配置国内网关时不发任何预警请求。
+- **收藏与分享**：本地收藏最多 12 个城市（导航栏星标），搜索面板展示“我的收藏”；微信内支持 `onShareAppMessage` / `onShareTimeline`，标题含城市名、当前温度与现象，路径为首页。收藏与最近浏览只保存在本地存储。
 - **动态样式**：WMO 0–3 为晴到阴，45/48 雾，51–67 和 80–82 雨类，71–77 与 85–86 雪类，95/96/99 雷雨类。is_day 决定日夜；落日按日出、日落附近的光照生成。雨雪粒子、风偏、积雪色和灯光都是视觉表达，非积雪深度或逐滴降水测量。未知天气码不默认为晴天。
 - **地图轮廓**：从 OpenFreeMap 读取最多 4 张 z14 瓦片，按 OpenMapTiles 图层解析建筑、道路、绿地与水面。默认取景约 1.15 km 宽，埃菲尔铁塔约 850 m，高纬度主动收窄。建筑高度优先使用地图字段，缺失时估算；最多选择 430 个建筑，采用平地、外轮廓、简化遮挡和手工地标，不含完整高程、建筑内环及严格深度缓冲。并非整个城市的精确建模或导航地图。
 - **城市示意**：取景区建筑少于 4 个、瓦片错误、不可用、或选择离线演示且没有此前的在线模型时，使用稳定种子的艺术街区。东方明珠、埃菲尔铁塔、广州塔等为程序手绘几何。未制作专属地标的城市不强配其他城市地标。地面、建筑与地标可随拖动旋转，使用 Canvas 2D 将空间坐标投影成微缩透视效果，不是移植整套 Three.js 或 GLB 导出器。
-- **数据可靠性**：天气与底图独立加载；旧城市结果不能覆盖新选择。搜索防抖 380 ms。成功天气缓存 10 分钟，缓存过期后刷新失败，最多 2 小时内会明确标为“上次缓存”，否则不显示温度。模拟数据不进入天气缓存。隐藏页面停止动画和定时刷新。示意数据始终有标记。
-- **隐私**：不调用设备定位，不需要用户账号。搜索词发送给地名服务，选中城市的公共坐标及瓦片编号分别用于天气及地图。最近 6 个地点和最多 8 份天气缓存保存在本地。浏览器预览与微信不共享存储。清除对应本地站点数据/小程序缓存可清空。
+- **数据可靠性**：天气、空气质量、预警与底图各自独立加载；旧城市结果不能覆盖新选择。搜索本地优先，精确命中直接返回；未命中时防抖 380 ms 才请求在线地名，连续输入丢弃过期结果。成功天气缓存 10 分钟，缓存过期后刷新失败，最多 2 小时内会明确标为“上次缓存”，否则不显示温度；缓存按供应商 ID 隔离，空气/预警晚到只合并附加数据。请求失败按 30 秒 → 60 秒 → 120 秒退避重试，`wx.onNetworkStatusChange` 检测到网络恢复立即刷新。模拟数据不进入天气缓存。隐藏页面停止动画和定时刷新。最近城市与天气缓存使用 LRU 淘汰。示意数据始终有标记。
+- **隐私**：不调用设备定位，不需要用户账号。精确命中原生城市不发网络；非精确搜索词发送给地名服务；选中城市的公共坐标及瓦片编号分别用于天气、空气与地图。最近 6 个地点、最多 12 个收藏和最多 8 份天气缓存保存在本地。分享标题只含城市名、温度与现象。浏览器预览与微信不共享存储。清除对应本地站点数据/小程序缓存可清空。
 
 ## 自有域名接入（可选）
 
 如果微信无法配置上述域名，使用已获授权且满足平台要求的服务。包内 `gateway/server.cjs` 是单域名接入样例，使用固定上游，不接受任意转发目标。它不是已部署的公共网关，也无法保证你的服务器所在地可以访问上游。
 
-- Node.js 20+，在项目根目录执行 `node gateway/server.cjs`。默认仅监听 127.0.0.1:8088。健康检查：`curl http://127.0.0.1:8088/health`。支持 `PORT`。
-- 用自己的 HTTPS 服务把下列三个路径反向代理到该本地端口。微信后台配置自己的 request 合法域名，然后在 `miniprogram/lib/config.js` 单独修改以下三项；不要修改服务端上游地址为自身。
+- Node.js 20+，在项目根目录执行 `node gateway/server.cjs`。默认仅监听 127.0.0.1:8088。健康检查：`curl http://127.0.0.1:8088/health`。支持 `PORT` 与 `GATEWAY_LOG=silent`（关闭结构化日志）。
+- 固定路由：`/v1/search`、`/v1/forecast`、`/planet/latest/14/{x}/{y}.pbf`；国内和风路由：`/v1/cn-forecast`、`/v1/cn-air`、`/v1/cn-alerts`。其他路径或越界参数返回 400；未配置和风环境变量时国内路由返回 503。
+- 内置基础防护：瓦片 LRU 缓存（默认 96 块，命中返回 `X-Cache: hit` 或 `miss`）；国内响应短缓存（默认 192 条，按两位小数坐标 ≈1 km 合并，预警 60 秒、天气与空气 5 分钟）；每 IP 60 次/分钟、全局 120 次/分钟限流；并发上限 8；响应体上限 3 MB；结构化 JSON 日志。超限返回 429。这些只是基础样例，公开服务前仍需正式鉴权、HTTPS 入口、监控与日志脱敏。
+- 用自己的 HTTPS 服务把上述路径反向代理到该本地端口。微信后台配置自己的 request 合法域名，然后在 `miniprogram/lib/config.js` 单独修改以下三项；不要修改服务端上游地址为自身。空气质量默认仍直连 Open-Meteo 的 `air`；接国内网关后自动走 `/v1/cn-air`。
 
 ```js
 geocoding: 'https://你的有效域名/v1/search',
@@ -58,56 +65,60 @@ forecast:  'https://你的有效域名/v1/forecast',
 tiles:     'https://你的有效域名/planet/latest',
 ```
 
-- 示例只有基础限流，公开提供服务前应单独处理用户鉴权、上游配额、日志脱敏、缓存和异常告警。若改用付费天气接口，密钥只存服务器；不要写入小程序或浏览器文件。个人非商业测试与公开商用是不同授权范围。若仅需要天气，可设 `liveMap:false`，此时明确只显示示意街区。
+- 若改用付费天气接口，密钥只存服务器；不要写入小程序或浏览器文件。个人非商业测试与公开商用是不同授权范围。若仅需要天气，可设 `liveMap:false`，此时明确只显示示意街区。
 
 ## 国内天气接入：可选和风天气 v1 网关
 
 没有购买、部署、使用任何真实密钥。之前的三条路由可继续使用；国内天气接口为另一个独立选项。需要合法的服务授权、API Host、后端服务以及微信可用的 HTTPS 域名。
 
-1. 在服务器运行环境中单独设置 `QWEATHER_HOST`（控制台分配的主机名，不含协议和斜杠）和 `QWEATHER_KEY`（服务端 API KEY）。**不在前端、仓库、预览或聊天里填密钥**。若你的项目仅允许 JWT，请在服务端使用供应商推荐的 JWT 配置后再上线。
-2. 使用前文网关部署流程，将 `/v1/cn-forecast` 路径通过自有认证、限流的 HTTPS 入口转到本地服务。将小程序 `miniprogram/lib/config.js` 的 `domesticForecast` 设为 `https://你的合法域名/v1/cn-forecast`，不改其他字段即可单独接入国内取景点。若只依赖本地示意城市，可另设 `liveMap: false`。自有域名也需要在微信后台配置。
-3. 国内模式一次更新并行调用 [实时天气](https://dev.qweather.com/docs/api/weather/weather-current/)、[小时预报](https://dev.qweather.com/docs/api/weather/weather-hourly-forecast/) 和 [每日预报](https://dev.qweather.com/docs/api/weather/weather-daily-forecast/)，共 **3 次上游请求**，可能产生配额或费用。按 UTC+8 转换，m/s 换算至 km/h，保留现象中文原文；雨夹雪用雪效、霾沙尘用低能见度示意。日出日落不可用时按 06:00 到 18:00 估算昼夜，预报失败仍使用有效的当前天气。服务失败时不会偷偷更换供应商；更换供应商后不复用另一来源的缓存。第三方接口可能调整，请按实际账号文档验证。
-4. 参考 [身份认证](https://dev.qweather.com/docs/configuration/authentication/)、[Host](https://dev.qweather.com/docs/configuration/api-host/)、[天气现象](https://dev.qweather.com/docs/api/weather/weather-conditions/)、[注明来源](https://dev.qweather.com/docs/terms/attribution/)；底部显示和风天气及接口返回的来源文本。正式部署前核实授权、归因展示、缓存许可、公开发布和地图服务条件。切勿将这个没有鉴权的本地样例直接暴露至公网。
+1. 在服务器运行环境中单独设置 `QWEATHER_HOST`（控制台分配的主机名，必须匹配 `*.qweatherapi.com`，不含协议和斜杠）和 `QWEATHER_KEY`（服务端 API KEY）。**不在前端、仓库、预览或聊天里填密钥**。若你的项目仅允许 JWT，请在服务端使用供应商推荐的 JWT 配置后再上线。
+2. 使用前文网关部署流程，将 `/v1/cn-forecast` 路径通过自有认证、限流的 HTTPS 入口转到本地服务。将小程序 `miniprogram/lib/config.js` 的 `domesticForecast` 设为 `https://你的合法域名/v1/cn-forecast`，不改其他字段即可单独接入国内取景点。`domesticAir` 与 `domesticAlerts` 留空时会按 `domesticForecast` 同前缀自动推导为 `/v1/cn-air`、`/v1/cn-alerts`，也可单独指定。若只依赖本地示意城市，可另设 `liveMap: false`。自有域名也需要在微信后台配置。
+3. 国内模式一次更新最多并行调用 [实时天气](https://dev.qweather.com/docs/api/weather/weather-current/)、[小时预报](https://dev.qweather.com/docs/api/weather/weather-hourly-forecast/) 和 [每日预报](https://dev.qweather.com/docs/api/weather/weather-daily-forecast/)（3 次），另加 [空气质量实时](https://dev.qweather.com/docs/api/air-quality/air-current/) 与 [天气预警](https://dev.qweather.com/docs/api/warning/weather-alert/)（各 1 次），共最多 **5 次上游请求**，网关短缓存会合并重复坐标的请求。按 UTC+8 转换，m/s 换算至 km/h，保留现象中文原文；雨夹雪用雪效、霾沙尘用低能见度示意。日出日落不可用时按 06:00 到 18:00 估算昼夜，预报失败仍使用有效的当前天气；空气只采纳 `us-epa` 指数，预警按红/橙/黄/蓝归一。任一附属请求失败独立降级，不会偷偷更换供应商；更换供应商后不复用另一来源的缓存。第三方接口可能调整，请按实际账号文档验证。
+4. 参考 [身份认证](https://dev.qweather.com/docs/configuration/authentication/)、[Host](https://dev.qweather.com/docs/configuration/api-host/)、[天气现象](https://dev.qweather.com/docs/api/weather/weather-conditions/)、[注明来源](https://dev.qweather.com/docs/terms/attribution/)；底部显示和风天气及天气预报接口返回的来源文本（空气质量与预警接口的 `attributions` 保留在网关响应中，页面当前未单独展示）。正式部署前核实授权、归因展示、缓存许可、公开发布和地图服务条件。切勿将这个没有鉴权的本地样例直接暴露至公网。
 
 ## 项目结构与验证
 
 | 路径 | 说明 |
 |---|---|
-| miniprogram/pages/home/ | 微信原生 WXML、WXSS 和页面状态管理 |
-| miniprogram/lib/china.js、places.js、network.js、weather.js | 城市、网络生命周期、天气归一化 |
+| miniprogram/pages/home/ | 微信原生 WXML、WXSS 和页面状态管理（重试状态机、收藏、分享、多日/空气/预警展示） |
+| miniprogram/lib/config.js、store.js、search.js | 接口配置、最近/收藏/天气缓存 LRU 与搜索状态机 |
+| miniprogram/lib/china.js、places.js、network.js、weather.js | 城市、网络生命周期、多日/AQI/预警归一化 |
 | miniprogram/lib/tiles.js、geometry.js | MVT 解码、裁切与示意场景 |
-| miniprogram/lib/scene.js、landmark.js、renderer.js、tone.js | 三维投影、地标、粒子和日夜材质 |
-| scripts/ | 生成图标及浏览器预览；不在微信包内 |
-| gateway/、tests/ | 可选服务、离线回归检查 |
+| miniprogram/lib/scene.js、landmark.js、renderer.js、tone.js | 三维投影、地标、粒子、日夜材质与静止降帧 |
+| scripts/ | 生成图标、构建浏览器预览、语法检查；不在微信包内 |
+| gateway/、tests/ | 可选服务（含缓存与限流）、离线回归、聚合检查与无头浏览器验收 |
 
 在项目根目录执行（Node.js 20+，无安装步骤）：
 
 ```sh
-node tests/run.js
-node tests/cn.cjs
-node tests/gateway.cjs
-node scripts/build-preview.js
-node tests/preview.cjs
+node tests/all.js            # 语法检查 + 预览同步断言 + 全部离线套件（含 features.cjs）
+node tests/all.js --browser  # 追加真实无头 Chrome 验收（需 Node 22+、本机 Chrome/Chromium/Edge）
+node tests/features.cjs      # 单跑搜索/store/多日/空气/预警/重试/收藏分享/国内网关回归
+node tests/gateway.cjs       # 单跑网关测试
+node tests/preview.cjs       # 单跑预览 DOM 模拟
 ```
 
-已做：原 12 组离线逻辑与绘制检查、9 组国内检索/帧调度/模拟和风天气测试、模拟 HTTP 的本地网关测试、预览脚本的最小 DOM 模拟、代码画布实际渲染抽查。合成数据验证不能替代真实微信 API 或在线瓦片验收。**上一版环境对三个默认上游请求均返回 HTTP 403；本次仅使用合成数据，不含国内服务、地图和真实天气联网联调。没有在微信开发者工具或 iPhone / Android 上运行。** 桌面 HTML 只做模拟 DOM 检查，未完成真实浏览器整页截图测试。
+`tests/browser.cjs` 会启动独立进程的无头 Chrome，使用系统临时目录中的全新 profile，不读取或操作用户日常浏览器，不弹可见窗口，结束后删除临时目录；同时阻断全部 http(s) 请求以确认演示流程离线。可用 `CHROME=/path/to/chrome` 指定浏览器路径。
+
+已做：语法检查（`scripts/check-syntax.js`）、原 12 组离线逻辑与绘制检查、10 组国内检索/帧调度/模拟和风天气测试、6 组新增功能回归（搜索状态机、store LRU 与缓存隔离、多日/空气/预警解析、页面退避重试与网络恢复、精确拼音零请求、收藏与分享、国内网关派生端点）、模拟 HTTP 的本地网关回归（固定路由、瓦片 LRU、短缓存、限流、错误码）、预览脚本的最小 DOM 模拟，以及真实无头 Chrome 页面验收（390×844@2x：演示首屏、下雪切换、beijing 本地精确命中并切换城市、收藏、逐时选择、暂停/继续、780×1688 截图校验，0 外部请求、0 脚本错误）。`tests/all.js` 会重新构建预览并逐字节比对，防止预览与源码漂移。合成数据验证不能替代真实微信 API 或在线瓦片验收；国内网关只用模拟上游验证，**未使用真实和风密钥联调**；未在微信开发者工具或 iOS / Android 真机上运行。
 
 ### 动效验证口径
 
-`node tests/cn.cjs` 用模拟 60 Hz 时钟检查 60 帧晴景，已验证静止城市层仅重画 1 次；同样大小、角度和夜间色板的 10 个取景点合计从 186535 次 Canvas 绘制相关方法调用降为 62741 次（约减少 66.4%）。这是对**本版精细层和交互层**的同条件比较，不是和上一版实测耗时对比，也不是 FPS 或电量提升比例。
+`node tests/cn.cjs` 用模拟 60 Hz 时钟检查 60 帧晴景，已验证静止城市层仅重画 1 次；同样大小、角度和夜间色板的 10 个取景点合计从 186535 次 Canvas 绘制相关方法调用降为 62741 次（约减少 66.4%）；并验证无交互 5 秒后进入约 30 帧/秒的静止降帧（60 帧内约 30 次绘制），缩放等交互后立即退出降帧。这是对**本版精细层和交互层**的同条件比较，不是和上一版实测耗时对比，也不是 FPS 或电量提升比例。
 
-真机验收建议：任选中端安卓与 iPhone 各一台，分别在晴、雪、雷雨下连续拖动 10 秒，切换演示天气和城市各 10 次，进后台 30 秒再返回。微信开发者工具调试时可在当前页面读取 `getCurrentPages().slice(-1)[0]._engine.stats()`，观察 frame 计数、quality、cap、modelFrames、lowFrames 和 scheduled。比较两次 frames 差与实际时间，不要拿显示器刷新率作为实测 FPS。检查是否有白屏、长帧、松手后细节未恢复、旧天气覆盖新城等问题；性能和内存最终以真机工具为准。
+真机验收建议：任选中端安卓与 iPhone 各一台，分别在晴、雪、雷雨下连续拖动 10 秒，切换演示天气和城市各 10 次，进后台 30 秒再返回。微信开发者工具调试时可在当前页面读取 `getCurrentPages().slice(-1)[0]._engine.stats()`，观察 frame 计数、quality、cap、modelFrames、lowFrames、idle 和 scheduled。比较两次 frames 差与实际时间，不要拿显示器刷新率作为实测 FPS。检查是否有白屏、长帧、松手后细节未恢复、旧天气覆盖新城等问题；性能和内存最终以真机工具为准。
 
 ### 首次联调建议
 
 - 天津与重庆反复切换；核对地点、当地时间、高低温及模型归属一致。再搜一个非内置地点（如 Dublin），核对国家、经纬度与模型状态。
 - 开发者工具 Network 中核对 /v1/forecast 的 current、is_day 和 weather_code，与页面一致。地图如返回 gzip 原始字节，检查 HTTP 解压及响应头；若有内容缺失，保持示意标记。移动端检查反复旋转、双指缩放、前后台恢复，观察内存、帧率与文字裁切。
 - 开飞行模式后，空缓存不能显示假温度；缓存必须标来源。切回在线后点击刷新。点晴、雨、雪和夜晚演示，不应污染当前天气缓存。
-- 修改原生代码后运行 `node scripts/build-preview.js` 重新生成预览。不要直接改生成文件。若改动了原生标签语法，也同步更新编译器支持的 WXML 子集。
+- 修改原生代码后运行 `node scripts/build-preview.js` 重新生成预览（或直接 `node tests/all.js` 同时校验同步）。不要直接改生成文件。若改动了原生标签语法，也同步更新编译器支持的 WXML 子集。
 
 ## 来源与条款
 
 - 设计参考：[Dani Marín · city-3d](https://github.com/danimarindev/city-3d)。参考其小范围切片、立体底座与地标展示思路，未复制 Web 端代码、字体、数据库或网格资源。
-- 天气：[Open-Meteo Weather](https://open-meteo.com/en/docs) · [城市搜索，地点源自 GeoNames](https://open-meteo.com/en/docs/geocoding-api) · [服务条款](https://open-meteo.com/en/terms)。数据采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，页面将数值取整、天气码转为中文、生成风格化场景。免费 API 仅限非商业用途且有访问配额，商业使用先确认许可和方案。
+- 天气：[Open-Meteo Weather](https://open-meteo.com/en/docs) · [空气质量](https://open-meteo.com/en/docs/air-quality-api) · [城市搜索，地点源自 GeoNames](https://open-meteo.com/en/docs/geocoding-api) · [服务条款](https://open-meteo.com/en/terms)。数据采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，页面将数值取整、天气码转为中文、生成风格化场景。免费 API 仅限非商业用途且有访问配额，商业使用先确认许可和方案。
+- 国内天气（可选）：[和风天气开发服务](https://dev.qweather.com/)（实时/逐时/每日预报、空气质量实时、天气预警）。仅由服务端网关用操作者自己的密钥调用，页面显示其要求的数据来源标注。
 - 地图：[OpenFreeMap](https://openfreemap.org/) · [© OpenMapTiles](https://openmaptiles.org/) · [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，数据依 [ODbL](https://opendatacommons.org/licenses/odbl/1-0/)；[OpenFreeMap 条款](https://openfreemap.org/tos/)，[矢量瓦片规范](https://github.com/mapbox/vector-tile-spec/tree/master/2.1)。
 - 微信平台：[网络配置](https://developers.weixin.qq.com/miniprogram/dev/framework/ability/network.html) · [Canvas](https://developers.weixin.qq.com/miniprogram/dev/component/canvas.html) · [微信官方 API 类型定义](https://github.com/wechat-miniprogram/api-typings)。具体配置以实际开发工具和小程序后台为准。

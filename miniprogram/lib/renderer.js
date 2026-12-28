@@ -5,11 +5,24 @@ const TAU=2*Math.PI
 function circle(c,x,y,r,color){
   c.fillStyle=color;c.beginPath();c.arc(x,y,Math.max(.01,r),0,TAU);c.fill()
 }
+// 云层渐变按画布上下文缓存（每帧 4–8 次创建 → 每上下文每主题 1 次）；坐标系由绘制时 CTM 决定。
+const cloudGradients=new WeakMap()
+function cloudGradient(c,t){
+  let cache=cloudGradients.get(c)
+  if(!cache)cloudGradients.set(c,cache={})
+  const k=t.dark?'dark':t.wet?'wet':'dry'
+  let g=cache[k]
+  if(!g){
+    g=c.createLinearGradient(0,-14,0,9)
+    g.addColorStop(0,t.dark?'#96adc8':t.wet?'#d3e2ee':'#fffef4')
+    g.addColorStop(1,t.dark?'#506782':t.wet?'#92afc2':'#d9e9f1')
+    cache[k]=g
+  }
+  return g
+}
 function cloud(c,x,y,s,t,opacity) {
   c.save();c.translate(x,y);c.scale(s,s)
-  const gradient=c.createLinearGradient(0,-14,0,9)
-  gradient.addColorStop(0,t.dark?'#96adc8':t.wet?'#d3e2ee':'#fffef4')
-  gradient.addColorStop(1,t.dark?'#506782':t.wet?'#92afc2':'#d9e9f1')
+  const gradient=cloudGradient(c,t)
   c.globalAlpha=opacity
   c.beginPath();c.moveTo(-34,6)
   c.bezierCurveTo(-37,-1,-26,-8,-19,-5)
@@ -112,6 +125,9 @@ function create(canvas,width,height,dpr,offscreen) {
   let angle=.56,zoom=1,targetA=angle,targetZ=zoom,velocity=0,lastDrag=null,drag=false,motion=false
   let elapsed=0,lastTime=null,lastDraw=null,quality=1,debt=0,good=0,wasFast=false,cap=0
   let previousCity=null,previousTiles=null,key='',frames=0,modelFrames=0,lowFrames=0
+  // 静止降帧：无交互 5 秒后默认 30fps（仅省电，不改变画面；任何交互立即恢复）。
+  let idleAt=0,idle=false,IDLE_AFTER=5000,activity=false
+  function markActive(){activity=true;if(idle)schedule()}
   try{
     cache=offscreen(W,H);cc=cache.getContext('2d');cc.scale(ratio,ratio)
   }catch(e){cache=null;cc=null;quality=.55}
@@ -187,12 +203,18 @@ function create(canvas,width,height,dpr,offscreen) {
     }
     motion=moving
     if(fade>0)fade=Math.max(0,fade-dt)
+    if(activity){
+      activity=false;idleAt=v
+      if(idle){idle=false;lastDraw=null}
+    }
+    const idleNow=!paused&&!moving&&v-idleAt>IDLE_AFTER
+    if(idleNow!==idle)idle=idleNow
     const since=lastDraw===null?Infinity:v-lastDraw
-    const span=(cap||!cc)?31:15
+    const span=(cap||!cc||idle)?31:15
     if((dirty||!paused||fade>0)&&(since>=span||lastDraw===null||paused||dirty&&moving&&!cap)){
       const start=now()
       render(elapsed)
-      if(lastDraw!==null&&!paused)tune(now()-start,since)
+      if(lastDraw!==null&&!paused&&!idle)tune(now()-start,since)
       lastDraw=v
     }
     if(!paused||motion||dirty||fade>0)schedule()
@@ -206,6 +228,7 @@ function create(canvas,width,height,dpr,offscreen) {
   return {
     update(city,weather,tiles){
       if(dead)return
+      markActive()
       const cityChanged=!previousCity||previousCity.id!==city.id||city.lat!==previousCity.lat||city.lon!==previousCity.lon
       const geo=cityChanged||tiles!==previousTiles
       const next=theme(weather),newKey=next.kind+'/'+weather.sky
@@ -219,14 +242,15 @@ function create(canvas,width,height,dpr,offscreen) {
       else schedule()
       key=newKey
     },
-    beginGesture(){cut();drag=true;fade=0},
+    beginGesture(){markActive();cut();drag=true;fade=0},
     endGesture(){
-      drag=false
+      markActive();drag=false
       if(lastDrag===null||now()-lastDrag>90||paused)velocity=0
       lastDrag=null;schedule()
     },
     rotate(delta){
       if(!Number.isFinite(delta))return
+      markActive()
       const ts=now();fade=0
       if(drag&&!paused){
         const dt=lastDrag===null?16:round(ts-lastDrag,7,60)
@@ -236,22 +260,22 @@ function create(canvas,width,height,dpr,offscreen) {
     },
     magnify(factor){
       if(!Number.isFinite(factor)||factor<=0)return
-      velocity=0;fade=0;targetZ=round(targetZ*factor,.71,1.58);refresh()
+      markActive();velocity=0;fade=0;targetZ=round(targetZ*factor,.71,1.58);refresh()
     },
-    reset(){cut();fade=0;targetA=angle+Math.atan2(Math.sin(.56-angle),Math.cos(.56-angle));targetZ=1;refresh()},
+    reset(){markActive();cut();fade=0;targetA=angle+Math.atan2(Math.sin(.56-angle),Math.cos(.56-angle));targetZ=1;refresh()},
     pause(value){
-      paused=!!value
+      markActive();paused=!!value
       if(paused){cut();fade=0;angle=targetA;zoom=targetZ;motion=false}
       lastTime=null;refresh()
     },
-    start(){if(!active){active=true;lastTime=null;lastDraw=null;schedule()}},
+    start(){if(!active){active=true;markActive();lastTime=null;lastDraw=null;schedule()}},
     stop(){active=false;cut();halt()},
     destroy(){
       dead=true;active=false;halt()
       for(const layer of [cache,snapshot])if(layer){layer.width=1;layer.height=1}
       cache=cc=snapshot=sc=scene=previousCity=previousTiles=null
     },
-    stats(){return {frames,modelFrames,lowFrames,quality,cap,angle,zoom,elapsed,fade,active,paused,scheduled:token!==null}},
+    stats(){return {frames,modelFrames,lowFrames,quality,cap,angle,zoom,elapsed,fade,active,paused,idle,scheduled:token!==null}},
     render
   }
 }

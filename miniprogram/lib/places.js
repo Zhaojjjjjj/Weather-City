@@ -72,4 +72,4 @@ function merge(query,results) {
  }
  return list.filter(p=>p.domestic).concat(list.filter(p=>!p.domestic)).slice(0,48)
 }
-module.exports={curated,local,merge,valid,domestic,hot,provinces,restore:p=>byId.get(p.id)||p}
+module.exports={curated,local,merge,valid,normalize,domestic,hot,provinces,restore:p=>byId.get(p.id)||p}

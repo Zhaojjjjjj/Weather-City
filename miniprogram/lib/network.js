@@ -1,6 +1,21 @@
 const conf=require('./config')
 const tiles=require('./tiles')
-const {decode,query}=require('./weather')
+const {decode,query,parseAir,parseAlerts,PROVIDERS}=require('./weather')
+// 国内网关路径推导：domesticAir / domesticAlerts 未单独配置时，按 domesticForecast 同前缀推导。
+function sibling(url,suffix){
+  if(!url)return ''
+  return url.replace(/\/cn-forecast\/?$/,'')+'/'+suffix
+}
+function endpoints(){
+  const domestic=conf.domesticForecast
+  return {
+    forecast:conf.forecast,
+    air:conf.air,
+    cnForecast:domestic,
+    cnAir:conf.domesticAir||sibling(domestic,'cn-air'),
+    cnAlerts:conf.domesticAlerts||sibling(domestic,'cn-alerts')
+  }
+}
 function create(){
   let tasks=[]
   function request(url,data,group,binary=false){
@@ -30,16 +45,32 @@ function create(){
     if(!result||result.error||typeof result!=='object')throw Error('bad geocode')
     return result.results||[]
   }
+  // 网关返回 QWeather 适配后的统一结构；兼容把原始 QWeather 响应直接经网关透传的情况。
   async function forecast(p){
-    const cn=!!(p.domestic&&conf.domesticForecast)
-    const data=await request(cn?conf.domesticForecast:conf.forecast,cn?{latitude:p.lat,longitude:p.lon}:query(p),'weather')
-    if(cn&&(!data||data.provider!=='QWeather'))throw Error('Unexpected weather provider')
+    const ep=endpoints(),cn=!!(p.domestic&&ep.cnForecast)
+    const data=await request(cn?ep.cnForecast:ep.forecast,cn?{latitude:p.lat,longitude:p.lon}:query(p),'weather')
+    if(cn&&data&&data.providerId!==PROVIDERS.qweather&&data.provider!=='QWeather')throw Error('Unexpected weather provider')
+    if(cn&&data&&data.providerId===PROVIDERS.qweather&&!data.current)throw Error('天气数据格式不完整')
     const points=decode(data)
     if(Number.isFinite(data.utc_offset_seconds)){
       const now=Date.parse(points[0].time+'Z')-data.utc_offset_seconds*1000
       if(!Number.isFinite(now)||Date.now()-now>2*3600*1000||now-Date.now()>45*60000)throw Error('stale weather')
     }
     return points
+  }
+  // 空气质量：独立降级，失败不影响主天气。
+  async function air(p){
+    const ep=endpoints(),cn=!!(p.domestic&&ep.cnAir)
+    const data=await request(cn?ep.cnAir:ep.air,cn?{latitude:p.lat,longitude:p.lon}:{latitude:p.lat,longitude:p.lon,current:'us_aqi,pm2_5',timezone:'auto'},'air')
+    return parseAir(data)
+  }
+  // 预警：仅国内网关提供（Open-Meteo 无预警数据）；未配置国内网关直接返回 []。
+  async function alerts(p){
+    const ep=endpoints()
+    if(!(p.domestic&&ep.cnAlerts&&conf.domesticForecast))return []
+    const data=await request(ep.cnAlerts,{latitude:p.lat,longitude:p.lon},'alerts')
+    if(data&&data.providerId&&data.providerId!==PROVIDERS.qweather)throw Error('Unexpected alert provider')
+    return parseAlerts(data)
   }
   async function city(p){
     const plan=tiles.plan(p)
@@ -50,6 +81,6 @@ function create(){
     }))
     return tiles.combine(parts)
   }
-  return {search,forecast,city,cancel}
+  return {search,forecast,air,alerts,city,cancel,endpoints}
 }
-module.exports={create}
+module.exports={create,endpoints}

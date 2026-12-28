@@ -8,7 +8,7 @@ const round=(v,a,b)=>Math.max(a,Math.min(b,v))
 const central=['sail','dome','wheel','arch','pier','gate','pearl','eiffel','tokyo','tower','canton','pagoda','palace','clock','empire','fin','bay','spire','harbor']
 function model(city,tiles){
   const rand=seed(city.name+'|'+city.lat+','+city.lon)
-  const m={fills:[],roads:[],objects:[],river:[],trees:[],city,real:!!tiles}
+  const m={fills:[],roads:[],objects:[],river:[],city,real:!!tiles}
   const kind=city.style
   const landmark=central.includes(kind)
   const reserve=(x,y,a)=>landmark&&Math.hypot(x,y)<(['sail','arch','wheel'].includes(kind)?14:kind==='dome'||kind==='gate'?10:kind==='palace'?14:kind==='bay'?12:kind==='eiffel'?11:7)+a

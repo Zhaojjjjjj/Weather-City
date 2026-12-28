@@ -1,0 +1,264 @@
+// 真实无头 Chrome 验收（可选）：node tests/browser.cjs
+// 独立进程 + 临时 profile + headless，不连接用户日常浏览器，不弹出可见窗口；结束时删除临时目录。
+// 需要本机 Chrome/Chromium/Edge 与 Node 22+（内置 WebSocket）。可用 CHROME 环境变量指定可执行文件。
+const {spawn}=require('node:child_process')
+const assert=require('node:assert/strict')
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),zlib=require('node:zlib')
+const {pathToFileURL}=require('node:url')
+const root=path.resolve(__dirname,'..')
+const preview=path.join(root,'Weather-City-CN-Preview.html')
+const sleep=ms=>new Promise(r=>setTimeout(r,ms))
+
+function findChrome(){
+  const env=process.env.CHROME
+  if(env&&fs.existsSync(env))return env
+  const list=process.platform==='darwin'?[
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
+  ]:process.platform==='win32'?[
+    path.join(process.env.PROGRAMFILES||'C:\\Program Files','Google/Chrome/Application/chrome.exe'),
+    path.join(process.env['PROGRAMFILES(X86)']||'C:\\Program Files (x86)','Google/Chrome/Application/chrome.exe'),
+    path.join(process.env['PROGRAMFILES(X86)']||'C:\\Program Files (x86)','Microsoft/Edge/Application/msedge.exe')
+  ]:['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium','/usr/bin/chromium-browser']
+  return list.find(p=>{try{return fs.existsSync(p)}catch{return false}})||''
+}
+
+// 解析 PNG：IHDR 尺寸 + 解压采样颜色数/平均亮度，防止“文件存在但白屏/纯色”的假通过。
+function pngStats(buf){
+  assert.equal(buf.subarray(0,8).toString('hex'),'89504e470d0a1a0a','PNG 签名')
+  let pos=8,w=0,h=0,bd=0,ct=0
+  const idat=[]
+  while(pos<buf.length){
+    const len=buf.readUInt32BE(pos),type=buf.toString('ascii',pos+4,pos+8),data=buf.subarray(pos+8,pos+8+len)
+    pos+=12+len
+    if(type==='IHDR'){w=data.readUInt32BE(0);h=data.readUInt32BE(4);bd=data[8];ct=data[9]}
+    else if(type==='IDAT')idat.push(data)
+    else if(type==='IEND')break
+  }
+  assert.equal(bd,8,'PNG 位深');assert.ok(ct===6||ct===2||ct===0,'PNG 颜色类型 '+ct)
+  const bpp=ct===6?4:ct===2?3:1,stride=w*bpp
+  const raw=zlib.inflateSync(Buffer.concat(idat)),out=Buffer.alloc(stride*h)
+  for(let y=0;y<h;y++){
+    const ft=raw[y*(stride+1)],line=raw.subarray(y*(stride+1)+1,(y+1)*(stride+1))
+    for(let x=0;x<stride;x++){
+      const a=x>=bpp?out[y*stride+x-bpp]:0,b=y>0?out[(y-1)*stride+x]:0,c=x>=bpp&&y>0?out[(y-1)*stride+x-bpp]:0
+      let v=line[x]
+      if(ft===1)v+=a
+      else if(ft===2)v+=b
+      else if(ft===3)v+=(a+b)>>1
+      else if(ft===4){const p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c);v+=pa<=pb&&pa<=pc?a:pb<=pc?b:c}
+      out[y*stride+x]=v&255
+    }
+  }
+  const set=new Set();let sum=0,n=0
+  const stepX=Math.max(1,Math.floor(w/80)),stepY=Math.max(1,Math.floor(h/120))
+  for(let y=0;y<h;y+=stepY)for(let x=0;x<w;x+=stepX){
+    const i=y*stride+x*bpp
+    set.add(((out[i]>>4)<<8)|((out[i+1]>>4)<<4)|(out[i+2]>>4));sum+=(out[i]+out[i+1]+out[i+2])/3;n++
+  }
+  return {w,h,unique:set.size,brightness:sum/n,bytes:buf.length}
+}
+
+;(async()=>{
+  const chrome=findChrome()
+  if(!chrome){console.log('SKIP browser acceptance: no local Chrome/Chromium/Edge found');return}
+  if(typeof WebSocket!=='function'){console.log('SKIP browser acceptance: needs Node 22+ (global WebSocket)');return}
+  assert.ok(fs.existsSync(preview),'Weather-City-CN-Preview.html missing; run node scripts/build-preview.js')
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'weather-city-browser-'))
+  const profile=path.join(tmp,'profile')
+  let child=null,ws=null,stderr=''
+  const cleanup=async()=>{
+    try{ws&&ws.close()}catch{}
+    if(child&&child.exitCode===null){
+      child.kill('SIGTERM')
+      for(let i=0;i<30&&child.exitCode===null;i++)await sleep(100)
+      if(child.exitCode===null)child.kill('SIGKILL')
+    }
+    await sleep(150)
+    try{fs.rmSync(tmp,{recursive:true,force:true})}catch{}
+  }
+  try{
+    const args=[
+      '--headless=new','--disable-gpu','--hide-scrollbars','--no-first-run','--no-default-browser-check',
+      '--disable-extensions','--disable-background-networking','--disable-default-apps','--disable-sync',
+      '--disable-translate','--disable-component-update','--metrics-recording-only','--mute-audio',
+      '--use-mock-keychain','--password-store=basic',
+      '--user-data-dir='+profile,'--crash-dumps-dir='+path.join(tmp,'crash'),
+      '--remote-debugging-port=0','--window-size=390,844','about:blank'
+    ]
+    if(process.env.CHROME_NO_SANDBOX==='1')args.unshift('--no-sandbox')
+    child=spawn(chrome,args,{stdio:['ignore','ignore','pipe']})
+    child.stderr.on('data',d=>{stderr=(stderr+d.toString()).slice(-4000)})
+    const portFile=path.join(profile,'DevToolsActivePort')
+    const deadline=Date.now()+20000
+    while(!fs.existsSync(portFile)){
+      if(child.exitCode!==null)throw Error('Chrome 提前退出: '+stderr)
+      if(Date.now()>deadline)throw Error('等待 Chrome 调试端口超时: '+stderr)
+      await sleep(100)
+    }
+    await sleep(100)
+    const port=fs.readFileSync(portFile,'utf8').split(/\r?\n/)[0].trim()
+    const targets=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()
+    const target=targets.find(t=>t.type==='page')
+    assert.ok(target&&target.webSocketDebuggerUrl,'page target')
+    ws=new WebSocket(target.webSocketDebuggerUrl)
+    await new Promise((res,rej)=>{
+      const timer=setTimeout(()=>rej(Error('WebSocket 连接超时')),8000)
+      ws.addEventListener('open',()=>{clearTimeout(timer);res()})
+      ws.addEventListener('error',()=>{clearTimeout(timer);rej(Error('WebSocket 连接失败'))})
+    })
+    let seq=0
+    const pending=new Map(),pageErrors=[],externalRequests=[]
+    ws.addEventListener('message',ev=>{
+      const m=JSON.parse(String(ev.data))
+      if(m.id){const p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.timer);if(m.error)p.reject(Error(m.error.message));else p.resolve(m.result);return}
+      if(m.method==='Runtime.exceptionThrown'){
+        const d=m.params.exceptionDetails
+        pageErrors.push((d.exception&&d.exception.description)||d.text||'exception')
+      }else if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='error'){
+        pageErrors.push(m.params.args.map(a=>a.value||a.description||'').join(' '))
+      }else if(m.method==='Log.entryAdded'&&m.params.entry.level==='error'){
+        pageErrors.push(m.params.entry.text+(m.params.entry.url?' @ '+m.params.entry.url:''))
+      }else if(m.method==='Network.requestWillBeSent'&&/^https?:/i.test(m.params.request.url)){
+        externalRequests.push(m.params.request.url)
+      }
+    })
+    const send=(method,params={})=>new Promise((resolve,reject)=>{
+      const id=++seq
+      const timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP 超时: '+method))},15000)
+      pending.set(id,{resolve,reject,timer})
+      ws.send(JSON.stringify({id,method,params}))
+    })
+    const evaluate=async expression=>{
+      const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true})
+      if(r.exceptionDetails){const d=r.exceptionDetails;throw Error('页面脚本异常: '+((d.exception&&d.exception.description)||d.text))}
+      return r.result.value
+    }
+    await send('Page.enable');await send('Runtime.enable');await send('Log.enable');await send('Network.enable')
+    // 离线验收：阻断所有 http(s)；演示模式不应尝试任何外部请求。
+    await send('Network.setBlockedURLs',{urls:['http://*','https://*']})
+    await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true})
+    await send('Page.navigate',{url:pathToFileURL(preview).href})
+    // 等待页面加载与首屏绘制
+    const loadDeadline=Date.now()+15000
+    while(await evaluate(`location.protocol==='file:'&&document.readyState==='complete'`)!==true){
+      if(Date.now()>loadDeadline)throw Error('页面加载超时')
+      await sleep(80)
+    }
+    await sleep(900)
+    const initial=await evaluate(`(()=>{
+      const q=s=>document.querySelector(s),c=q('canvas.scene')
+      const src=(q('.source')||{}).textContent||''
+      return {
+        title:document.title,city:(q('.city-text')||{}).textContent||'',
+        temp:(q('.temperature')||{}).textContent||'',condition:(q('.condition')||{}).textContent||'',
+        source:src,demo:/天气演示/.test(src),
+        hours:document.querySelectorAll('.hours .hour').length,
+        days:document.querySelectorAll('.days .day').length,
+        readings:document.querySelectorAll('.metrics .reading').length,
+        canvas:!!c,w:c?c.width:0,h:c?c.height:0,
+        overflow:document.documentElement.scrollWidth-window.innerWidth,
+        badImgs:Array.from(document.querySelectorAll('img')).filter(i=>!i.complete||!i.naturalWidth).length
+      }})()`)
+    assert.equal(initial.demo,true,'预览默认演示模式')
+    assert.ok(initial.city.length>0&&initial.city==='上海','首屏城市 '+initial.city)
+    assert.match(initial.temp,/-?\d+°/,'首屏温度 '+initial.temp)
+    assert.equal(initial.hours,13,'逐时 13 段')
+    assert.equal(initial.days,4,'多日预报 4 天')
+    assert.ok(initial.readings>=3,'指标行 '+initial.readings)
+    assert.ok(initial.canvas&&initial.w>0&&initial.h>0,'画布已创建')
+    assert.ok(initial.overflow<=1,'无横向溢出 '+initial.overflow)
+    assert.equal(initial.badImgs,0,'图标全部加载')
+    const pixels=await evaluate(`new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      const c=document.querySelector('canvas.scene'),ctx=c.getContext('2d'),w=c.width,h=c.height
+      const d=ctx.getImageData(0,0,w,h).data,set=new Set();let opaque=0,n=0
+      for(let y=Math.floor(h*.15);y<h;y+=Math.max(1,Math.floor(h/50)))for(let x=0;x<w;x+=Math.max(1,Math.floor(w/50))){
+        const i=(y*w+x)*4;n++;set.add(((d[i]>>4)<<8)|((d[i+1]>>4)<<4)|(d[i+2]>>4));if(d[i+3]>200)opaque++
+      }
+      res({unique:set.size,opaque:opaque/n,w,h})
+    })))`)
+    assert.ok(pixels.unique>=40,'画布颜色过少 '+pixels.unique)
+    // 天空由 CSS 渐变承托，画布只绘制太阳/云/粒子/城市；下方城市与粒子应为不透明绘制而非空白。
+    assert.ok(pixels.opaque>.3,'画布不透明区域 '+pixels.opaque.toFixed(2))
+    console.log('PASS headless 首屏：演示模式、上海、13 小时、4 天、图标完整、画布已绘制（'+pixels.unique+' 色）')
+
+    // 演示模式切换：下雪
+    await evaluate(`document.querySelector('.flat-control').click()`)
+    await sleep(150)
+    const opt=await evaluate(`(()=>{const o=document.querySelectorAll('.veil .options .option');return {n:o.length,text:o[3]?o[3].textContent:''}})()`)
+    assert.equal(opt.n,8,'演示模式 8 项')
+    assert.ok(opt.text.includes('下雪'),'第 4 项为下雪：'+opt.text)
+    await evaluate(`document.querySelectorAll('.veil .options .option')[3].click()`)
+    await sleep(750)
+    const snow=await evaluate(`(()=>{const q=s=>document.querySelector(s);return {temp:(q('.temperature')||{}).textContent||'',veil:!!q('.veil'),source:(q('.source')||{}).textContent||'',days:document.querySelectorAll('.days .day').length}})()`)
+    assert.notEqual(snow.temp,initial.temp,'下雪后温度变化')
+    assert.ok(/-2°/.test(snow.temp),'下雪演示温度 -2°，实际 '+snow.temp)
+    assert.equal(snow.veil,false,'选择后关闭面板')
+    assert.ok(snow.source.includes('天气演示'))
+    console.log('PASS headless 演示模式切换：面板 8 项，下雪温度 '+snow.temp+'，淡入完成')
+
+    // 搜索：精确拼音命中不发网络，切换城市后写入本地最近
+    await evaluate(`document.querySelector('.city').click()`)
+    await sleep(180)
+    const chips=await evaluate(`document.querySelectorAll('.search-layer .tags .chip').length`)
+    assert.ok(chips>=3,'热门城市 chips '+chips)
+    await evaluate(`(()=>{const i=document.querySelector('.search-layer input');i.value='beijing';i.dispatchEvent(new Event('input',{bubbles:true}));return true})()`)
+    await sleep(520)
+    const found=await evaluate(`(()=>{const r=document.querySelectorAll('.search-layer .result');return {n:r.length,text:r[0]?r[0].textContent:''}})()`)
+    assert.ok(found.n>=1&&found.text.includes('北京'),'精确拼音命中北京：'+found.text)
+    assert.equal(externalRequests.length,0,'精确拼音未发外部请求：'+externalRequests.join(','))
+    await evaluate(`document.querySelector('.search-layer .result').click()`)
+    await sleep(400)
+    const beijing=await evaluate(`(()=>{const q=s=>document.querySelector(s);let recent=[];try{recent=JSON.parse(localStorage.getItem('preview/city-weather/recent/v1')||'[]')}catch{}return {city:(q('.city-text')||{}).textContent||'',searching:!!q('.search-layer'),recent:recent.map(x=>x&&x.name),temp:(q('.temperature')||{}).textContent||''}})()`)
+    assert.equal(beijing.city,'北京','切换到北京')
+    assert.equal(beijing.searching,false,'搜索层关闭')
+    assert.ok(beijing.recent.includes('北京'),'最近浏览写入 localStorage：'+beijing.recent.join(','))
+    assert.match(beijing.temp,/-?\d+°/,'切换后仍有温度')
+    console.log('PASS headless 搜索：beijing 本地精确命中原生零请求，切换北京并写入最近浏览')
+
+    // 收藏与分享入口（本地收藏星标）
+    await evaluate(`document.querySelector('.fav').click()`)
+    await sleep(120)
+    const fav=await evaluate(`(()=>{const f=document.querySelector('.fav');return {text:f.textContent,on:f.classList.contains('on')}})()`)
+    assert.equal(fav.text,'★','收藏星标');assert.equal(fav.on,true)
+    const favStore=await evaluate(`(()=>{try{return JSON.parse(localStorage.getItem('preview/city-weather/favorites/v1')||'[]')}catch{return []}})()`)
+    assert.ok(Array.isArray(favStore)&&favStore.some(x=>x&&x.name==='北京'),'收藏写入 localStorage')
+    await evaluate(`document.querySelector('.city').click()`)
+    await sleep(160)
+    const favChip=await evaluate(`(()=>{const c=document.querySelector('.search-layer .tags .chip');return c?c.textContent:''})()`)
+    assert.ok(favChip.includes('北京'),'收藏首项为北京：'+favChip)
+    await evaluate(`document.querySelector('.search-heading .cancel').click()`)
+    await sleep(120)
+
+    // 逐时选择与暂停按钮
+    await evaluate(`document.querySelectorAll('.hours .hour')[2].click()`)
+    await sleep(150)
+    const hour=await evaluate(`(()=>{const h=document.querySelectorAll('.hours .hour');const s=document.querySelector('.hours .hour.selected');return {idx:Array.prototype.indexOf.call(h,s),n:h.length}})()`)
+    assert.equal(hour.idx,2,'逐时选择第 3 项')
+    const beforePause=await evaluate(`document.querySelector('.actions .icon-button img').getAttribute('src')`)
+    await evaluate(`document.querySelector('.actions .icon-button').click()`)
+    await sleep(120)
+    const afterPause=await evaluate(`document.querySelector('.actions .icon-button img').getAttribute('src')`)
+    assert.notEqual(beforePause,afterPause,'暂停按钮切换图标')
+    await evaluate(`document.querySelector('.actions .icon-button').click()`)
+    await sleep(120)
+    console.log('PASS headless 互动：收藏星标与收藏列表、逐时选择、暂停/继续')
+
+    // 截图验收：390x844 @2x = 780x1688，颜色与亮度非空
+    const shot=await send('Page.captureScreenshot',{format:'png',fromSurface:true})
+    const png=Buffer.from(shot.data,'base64')
+    if(process.env.BROWSER_SHOT)fs.writeFileSync(process.env.BROWSER_SHOT,png)
+    const stats=pngStats(png)
+    assert.ok(stats.w===780&&stats.h===1688,'截图尺寸 '+stats.w+'x'+stats.h)
+    assert.ok(stats.unique>=64,'截图颜色过少 '+stats.unique)
+    assert.ok(stats.brightness>8&&stats.brightness<250,'截图亮度异常 '+stats.brightness.toFixed(1))
+    console.log('PASS headless 截图：'+stats.w+'x'+stats.h+'，'+stats.bytes+' 字节，'+stats.unique+' 色，平均亮度 '+stats.brightness.toFixed(1))
+
+    assert.deepEqual(externalRequests,[],'演示流程不应发出外部请求')
+    assert.deepEqual(pageErrors.filter(e=>!/ERR_BLOCKED_BY_CLIENT/.test(e)),[],'页面无脚本错误')
+    console.log('PASS headless 页面无异常：0 外部请求，0 脚本错误')
+  }finally{
+    await cleanup()
+  }
+})().catch(e=>{console.error('FAIL browser acceptance:',e&&e.message||e);process.exitCode=1})

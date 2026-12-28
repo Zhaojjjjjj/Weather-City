@@ -5,6 +5,7 @@
       <image class="nav-icon" src="../../icons/search.svg" />
       <text class="city-text">{{city.name}}</text><view class="chevron"></view>
     </view>
+    <view class="fav {{isFavorite?'on':''}}" bindtap="toggleFavorite" role="button" aria-label="收藏城市">{{isFavorite?'★':'☆'}}</view>
   </view>
   <view class="location"><text>{{city.province?city.province:city.country}}</text><text wx:if="{{city.spot}}"> · {{city.spot}}</text></view>
   <view class="readout">
@@ -26,6 +27,12 @@
   </view>
   <view class="panel">
     <view class="warning" wx:if="{{notice}}"><text>{{notice}} · {{point?'当前为缓存':'未显示虚拟天气'}}</text><view class="retry" bindtap="refresh">重试</view></view>
+    <view class="alerts" wx:if="{{alerts.length}}">
+      <view wx:for="{{alerts}}" wx:key="id" class="alert-item {{item.color}}" data-index="{{index}}" bindtap="toggleAlert">
+        <view class="alert-head"><text class="alert-tag">预警</text><text class="alert-title">{{item.headline}}</text></view>
+        <text class="alert-text" wx:if="{{showAlert===index}}">{{item.description}}</text>
+      </view>
+    </view>
     <view class="panel-top"><text class="section-title">{{demo?'模拟时段':'逐时天气'}}</text>
       <view class="link" bindtap="refresh" wx:if="{{demo}}">返回当前天气 ↗</view>
       <view class="link" bindtap="refresh" wx:else>刷新天气 ↻</view>
@@ -40,11 +47,24 @@
       </view>
     </scroll-view>
     <view class="empty" wx:else><text>拖动街区可旋转，双指可缩放</text><view class="try" bindtap="openModes">试试晴天、雨夜或落雪 →</view></view>
+    <scroll-view scroll-x="{{true}}" class="days" wx:if="{{daily.length}}">
+      <view class="day-track">
+        <view wx:for="{{daily}}" wx:key="date" class="day">
+          <text class="d-name">{{item.day}}</text>
+          <image class="d-icon" src="../../icons/{{item.icon}}.svg" />
+          <text class="d-label">{{item.label}}</text>
+          <text class="d-temp">{{item.max}}° / {{item.min}}°</text>
+          <text class="d-rain">{{item.rain}}</text>
+        </view>
+      </view>
+    </scroll-view>
     <view class="metrics" wx:if="{{point}}">
       <view class="reading"><text class="met-name">体感温度</text><text class="met-value">{{point.feels}}</text></view>
       <view class="reading"><text class="met-name">相对湿度</text><text class="met-value">{{point.humidity}}</text></view>
       <view class="reading"><text class="met-name">{{point.windLabel}}</text><text class="met-value">{{point.wind}}<text class="unit"> km/h</text></text></view>
+      <view class="reading" wx:if="{{air}}"><text class="met-name">空气质量</text><text class="met-value">{{air.aqi}}<text class="unit"> {{air.label}}</text></text></view>
     </view>
+    <view class="sunline" wx:if="{{point&&point.sunrise}}"><text>日出 {{point.sunrise}} · 日落 {{point.sunset}}</text><text wx:if="{{air&&air.pm25!=null}}">PM2.5 {{air.pm25}}</text></view>
   </view>
   <view class="credit" bindtap="showInfo"><text>晴屿 · {{demo?'示例数据':provider}} · 数据说明 ⓘ</text>
     <text class="weather-credit" wx:if="{{credits}}">{{credits}}</text>
@@ -62,6 +82,8 @@
     <view class="search-heading"><text class="subhead">{{query?'搜索结果':'选择城市'}}</text><view class="cancel" bindtap="closeSearch">取消</view></view>
     <scroll-view class="search-scroll" scroll-y="{{true}}">
       <view wx:if="{{!query}}">
+        <text class="minor" wx:if="{{favorites.length}}">我的收藏</text>
+        <view class="tags" wx:if="{{favorites.length}}"><view class="chip" wx:for="{{favorites}}" wx:key="id" data-index="{{index}}" data-group="favorites" bindtap="chooseCity">{{item.name}}</view></view>
         <text class="minor" wx:if="{{recent.length}}">最近浏览</text>
         <view class="tags" wx:if="{{recent.length}}"><view class="chip" wx:for="{{recent}}" wx:key="id" data-index="{{index}}" data-group="recent" bindtap="chooseCity">{{item.name}}</view></view>
         <text class="minor">国内热门</text>

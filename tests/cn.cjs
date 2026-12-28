@@ -80,6 +80,22 @@ advance(2000);engine.pause(false);advance();assert.equal(engine.stats().elapsed,
 engine.stop();advance(360000);engine.start();advance();assert.equal(engine.stats().elapsed,before)
 engine.destroy();assert.equal(jobs.size,0)
 pass('持续慢帧触发降载，暂停、后台、恢复与销毁不跳时间')
+{
+ const e2=renderer.create({getContext:()=>ctx(),requestAnimationFrame:f=>{const i=++serial;jobs.set(i,f);return i},cancelAnimationFrame:id=>jobs.delete(id)},390,300,2,make)
+ e2.update(places.hot[0],wxweather.demo(0)[0],null);e2.start()
+ for(let i=0;i<20;i++)advance()
+ assert.equal(e2.stats().idle,false)
+ for(let i=0;i<310;i++)advance()
+ assert.equal(e2.stats().idle,true,'5 秒无交互进入降帧')
+ const idleBase=e2.stats().frames
+ for(let i=0;i<60;i++)advance()
+ const idleFrames=e2.stats().frames-idleBase
+ assert.ok(idleFrames<=32&&idleFrames>=28,'静止约 30fps，实际 '+idleFrames)
+ e2.magnify(1.05);advance()
+ assert.equal(e2.stats().idle,false,'交互立即恢复满帧')
+ e2.destroy();assert.equal(jobs.size,0)
+}
+pass('静止 5 秒后降为约 30fps，交互立即恢复')
 ;(async()=>{
  let count=0
  const point={validTime:'2026-03-01T00:15Z',condition:{code:'401',text:'中雪'},temperature:{value:-2},humidity:.8,wind:{direction:{degree:180},speed:{value:2,unit:'m/s'}},metadata:{attributions:['测试来源']}}
