@@ -1,0 +1,101 @@
+<view class="world {{dark?'dark':''}}" style="background:{{style}};color:{{ink}};padding-top:{{pad}}px">
+  <view wx:if="{{oldGradient}}" class="outgoing fade-{{fadeKey}}" style="background:{{oldGradient}}"></view>
+  <view class="navigation" style="height:{{header}}px;padding-right:{{cap}}px">
+    <view class="city" bindtap="openSearch" role="button" aria-label="搜索城市">
+      <image class="nav-icon" src="../../icons/search.svg" />
+      <text class="city-text">{{city.name}}</text><view class="chevron"></view>
+    </view>
+  </view>
+  <view class="location"><text>{{city.province?city.province:city.country}}</text><text wx:if="{{city.spot}}"> · {{city.spot}}</text></view>
+  <view class="readout">
+    <view class="temperature">{{point?point.temp:'–'}}<text class="degree">°</text></view>
+    <view class="summary" bindtap="refresh"><text class="condition">{{point?point.label:source}}</text><text class="range">{{point?point.range:notice?'点击重试':'请稍候'}}</text></view>
+    <view class="source" bindtap="refresh"><view class="micro {{demo?'sim':''}}"><view class="beacon"></view>{{demo?'天气演示':active?'逐时预报':source}}</view><text class="date">{{point?(demo?'模拟':point.date):''}} {{point?point.clock:''}}</text></view>
+  </view>
+  <view class="stage">
+    <canvas type="2d" id="scene" class="scene {{searching||showModes||info?'covering':''}}" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="touchEnd" aria-label="微缩城市，拖动旋转，双指缩放"></canvas>
+    <view class="canvas-error" wx:if="{{canvasError}}" bindtap="prepareCanvas">画布暂不可用，点击重试</view>
+  </view>
+  <view class="toolbar">
+    <view class="flat-control" bindtap="openModes"><image class="small-icon" src="../../icons/effects.svg" />天气演示</view>
+    <view class="map-tag" bindtap="showInfo"><view class="mini-diamond"></view>{{mapLabel}}</view>
+    <view class="actions">
+      <view class="icon-button" bindtap="toggleMotion" aria-label="切换动画"><image class="small-icon" src="../../icons/{{paused?'play':'pause'}}.svg" /></view>
+      <view class="icon-button" bindtap="resetView" aria-label="视角归位"><image class="small-icon" src="../../icons/reset.svg" /></view>
+    </view>
+  </view>
+  <view class="panel">
+    <view class="warning" wx:if="{{notice}}"><text>{{notice}} · {{point?'当前为缓存':'未显示虚拟天气'}}</text><view class="retry" bindtap="refresh">重试</view></view>
+    <view class="panel-top"><text class="section-title">{{demo?'模拟时段':'逐时天气'}}</text>
+      <view class="link" bindtap="refresh" wx:if="{{demo}}">返回当前天气 ↗</view>
+      <view class="link" bindtap="refresh" wx:else>刷新天气 ↻</view>
+    </view>
+    <scroll-view scroll-x="{{true}}" class="hours" enhanced="{{true}}" show-scrollbar="{{false}}" wx:if="{{points.length}}">
+      <view class="hour-track">
+        <view wx:for="{{points}}" wx:key="time" class="hour {{active===index?'selected':''}}" data-index="{{index}}" bindtap="chooseHour">
+          <text class="h-time">{{item.title}}</text>
+          <image class="w-icon" src="../../icons/{{item.icon}}.svg" />
+          <text class="h-temp">{{item.temp}}°</text>
+        </view>
+      </view>
+    </scroll-view>
+    <view class="empty" wx:else><text>拖动街区可旋转，双指可缩放</text><view class="try" bindtap="openModes">试试晴天、雨夜或落雪 →</view></view>
+    <view class="metrics" wx:if="{{point}}">
+      <view class="reading"><text class="met-name">体感温度</text><text class="met-value">{{point.feels}}</text></view>
+      <view class="reading"><text class="met-name">相对湿度</text><text class="met-value">{{point.humidity}}</text></view>
+      <view class="reading"><text class="met-name">{{point.windLabel}}</text><text class="met-value">{{point.wind}}<text class="unit"> km/h</text></text></view>
+    </view>
+  </view>
+  <view class="credit" bindtap="showInfo"><text>晴屿 · {{demo?'示例数据':provider}} · 数据说明 ⓘ</text>
+    <text class="weather-credit" wx:if="{{credits}}">{{credits}}</text>
+    <text class="map-credit" wx:if="{{mapLive}}">OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors</text>
+  </view>
+
+  <view class="search-layer" wx:if="{{searching}}" style="padding-top:{{pad}}px">
+    <view class="find-bar" style="height:{{header}}px;padding-right:{{cap}}px">
+      <view class="find-box">
+        <image class="find-icon" src="../../icons/search.svg" />
+        <input class="input" placeholder="城市、拼音或首字母" value="{{query}}" focus="{{false}}" bindinput="onInput" bindconfirm="onConfirm" confirm-type="search" maxlength="65" />
+        <view class="erase" bindtap="clearSearch" wx:if="{{query}}">×</view>
+      </view>
+    </view>
+    <view class="search-heading"><text class="subhead">{{query?'搜索结果':'选择城市'}}</text><view class="cancel" bindtap="closeSearch">取消</view></view>
+    <scroll-view class="search-scroll" scroll-y="{{true}}">
+      <view wx:if="{{!query}}">
+        <text class="minor" wx:if="{{recent.length}}">最近浏览</text>
+        <view class="tags" wx:if="{{recent.length}}"><view class="chip" wx:for="{{recent}}" wx:key="id" data-index="{{index}}" data-group="recent" bindtap="chooseCity">{{item.name}}</view></view>
+        <text class="minor">国内热门</text>
+        <view class="tags"><view class="chip" wx:for="{{hot}}" wx:key="id" data-index="{{index}}" data-group="hot" bindtap="chooseCity">{{item.name}}</view></view>
+        <text class="hint">内置 {{cnCount}} 个国内取景点，试试「石家庄」或「sjz」。</text>
+        <text class="minor districts">按省份或地区浏览</text>
+        <view class="districts-grid"><view class="district" wx:for="{{provinces}}" wx:key="id" data-index="{{index}}" bindtap="chooseProvince">{{item.name}}</view></view>
+      </view>
+      <view wx:else>
+        <view wx:for="{{results}}" wx:key="id" class="result" data-index="{{index}}" data-group="results" bindtap="chooseCity">
+          <view class="result-text"><text>{{item.name}}</text><text class="secondary">{{item.province?item.province:item.country}} {{item.spot}}</text></view><text class="arrow">↗</text>
+        </view>
+        <view class="search-status">{{searchStatus}}</view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <view class="veil" wx:if="{{showModes}}" bindtap="closeModes">
+    <view class="sheet" catchtap="nop">
+      <view class="sheet-head"><text>天气演示</text><view class="cancel" bindtap="closeModes">关闭</view></view>
+      <text class="caption">仅演示画面，不代表当地实际天气。</text>
+      <view class="options"><view wx:for="{{modes}}" wx:key="title" class="option {{demo&&mode===index?'chosen':''}}" data-index="{{index}}" bindtap="modeTap"><image class="option-icon" src="../../icons/mode{{index}}.svg" /><text>{{item.title}}</text></view></view>
+      <view class="real-button" bindtap="refresh">查看{{city.name}}当前天气</view>
+    </view>
+  </view>
+
+  <view class="veil" wx:if="{{info}}" bindtap="hideInfo">
+    <view class="sheet" catchtap="nop">
+      <view class="sheet-head"><text>关于晴屿</text><view class="cancel" bindtap="hideInfo">关闭</view></view>
+      <text class="about">横拖旋转，双指缩放，点右侧回转键复位。点逐时天气，可预览未来时段的城市。</text>
+      <text class="about">{{mapDetail}}。地标为艺术造型，模型不作导航依据。</text>
+      <text class="about">天气：{{provider}}。按城市当地时间显示；未配置国内网关时使用 Open-Meteo（CC BY 4.0）格点天气。演示数据为虚构。</text>
+      <text class="about">地名：GeoNames via Open-Meteo。街区：OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors（ODbL）。</text>
+      <text class="about">演示和本地精确命中不联网搜名，其他在线搜索词会发送给地名服务；选定的城市坐标或瓦片编号用于获取天气与街区，不读取设备定位。</text>
+    </view>
+  </view>
+</view>

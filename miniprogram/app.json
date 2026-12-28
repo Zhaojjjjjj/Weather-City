@@ -1,0 +1,12 @@
+{
+  "pages": ["pages/home/home"],
+  "window": {
+    "navigationStyle": "custom",
+    "navigationBarTitleText": "晴屿 · 城市天气",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#e1f2f4"
+  },
+  "networkTimeout": { "request": 12000 },
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

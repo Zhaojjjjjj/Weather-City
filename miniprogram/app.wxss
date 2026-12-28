@@ -1,0 +1,1 @@
+page { color:#153854; font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Noto Sans CJK SC',sans-serif; min-height:100%; } view,text,input,scroll-view {box-sizing:border-box} button::after { border:0; }
