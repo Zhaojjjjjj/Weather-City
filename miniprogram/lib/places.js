@@ -64,7 +64,7 @@ function merge(query,results) {
  for(const r of (Array.isArray(results)?results:[])){
   if(!r||r.id==null||!r.name||r.feature_code&&!/^PPL|^PCL/.test(r.feature_code))continue
   const region=r.admin1&&r.admin1!==r.name?r.admin1:''
-  const p={id:'geo'+r.id,name:r.name,country:r.country||r.country_code||'',lat:r.latitude,lon:r.longitude,
+  const p={id:'geo'+r.id,name:r.name,country:r.country||r.country_code||'',countryCode:r.country_code||'',lat:r.latitude,lon:r.longitude,
     spot:region,en:'',style:'local',domestic:['CN','HK','MO','TW'].includes(r.country_code)||r.country==='中国'}
   if(!valid(p))continue
   if(list.some(a=>a.id===p.id||Math.abs(a.lat-p.lat)<.16&&Math.abs(a.lon-p.lon)<.16&&[a.name,a.en].some(t=>normalize(t)===normalize(p.name).replace(/市$/,''))))continue

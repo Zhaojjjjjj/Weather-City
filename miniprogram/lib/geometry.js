@@ -6,11 +6,12 @@ function center(r){
 }
 const round=(v,a,b)=>Math.max(a,Math.min(b,v))
 const central=['sail','dome','wheel','arch','pier','gate','pearl','eiffel','tokyo','tower','canton','pagoda','palace','clock','empire','fin','bay','spire','harbor']
+function hasLandmark(city){return central.includes(city.style)}
 function model(city,tiles){
   const rand=seed(city.name+'|'+city.lat+','+city.lon)
   const m={fills:[],roads:[],objects:[],river:[],city,real:!!tiles}
   const kind=city.style
-  const landmark=central.includes(kind)
+  const landmark=hasLandmark(city)
   const reserve=(x,y,a)=>landmark&&Math.hypot(x,y)<(['sail','arch','wheel'].includes(kind)?14:kind==='dome'||kind==='gate'?10:kind==='palace'?14:kind==='bay'?12:kind==='eiffel'?11:7)+a
   function building(ring,z,isGlass,extra={}){
     const [x,y]=center(ring)
@@ -103,4 +104,4 @@ function model(city,tiles){
   if(landmark)m.objects.push({x:0,y:0,z:50,mark:kind})
   return m
 }
-module.exports={model,rect,center,round}
+module.exports={model,rect,center,round,hasLandmark}

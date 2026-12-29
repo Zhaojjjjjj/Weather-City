@@ -8,9 +8,18 @@ function local(s){
  const stamp=Date.parse(s)
  return Number.isFinite(stamp)?new Date(stamp+28800000).toISOString().slice(0,16):''
 }
+function probability(r){
+ const v=r?.precipitation?.probability
+ return Number.isFinite(v)&&v>=0&&v<=1?v*100:null
+}
+function dailyRain(d){
+ const day=probability(d.daytime),night=probability(d.nighttime)
+ return {rain:day===null?night:night===null?day:Math.max(day,night),
+   rainPeriod:day===null?(night===null?'':'夜间'):night===null?'白天':'昼夜最高'}
+}
 function adapt(current,hourly,daily){
  const days=(daily.days||[]).map(d=>({date:local(d.forecastStartTime).slice(0,10),max:d.temperatureMax?.value,min:d.temperatureMin?.value,rise:local(d.astro?.sunrise),set:local(d.astro?.sunset),
-  code:d.daytime?.condition?.code,label:d.daytime?.condition?.text,rain:Number.isFinite(d.daytime?.precipitation?.probability)?d.daytime.precipitation.probability*100:null,uv:d.uvIndexMax}))
+  code:d.daytime?.condition?.code,label:d.daytime?.condition?.text,...dailyRain(d),uv:d.uvIndexMax}))
  const convert=(row,time)=>{
   const key=+row.condition?.code
   const day=days.find(d=>d.date===time.slice(0,10))
@@ -19,7 +28,7 @@ function adapt(current,hourly,daily){
   return {time,temperature_2m:row.temperature?.value,weather_code:codeMap[key]??999,originalLabel:row.condition?.text,
     is_day:light?1:0,wind_speed_10m:Number.isFinite(speed?.value)?speed.value*(speed.unit==='m/s'?3.6:1):null,
     wind_direction_10m:row.wind?.direction?.degree,relative_humidity_2m:Number.isFinite(row.humidity)?row.humidity*100:null,
-    apparent_temperature:row.feelsLike?.value,precipitation:row.precipitation?.amount?.value}
+    apparent_temperature:row.feelsLike?.value,precipitation:row.precipitation?.amount?.value,precipitation_probability:probability(row)}
  }
  const now=convert(current,local(current.validTime))
  if(!now.time||!Number.isFinite(now.temperature_2m))throw Error('Malformed current weather')
@@ -30,7 +39,7 @@ function adapt(current,hourly,daily){
    daily:{time:days.map(d=>d.date),sunrise:days.map(d=>d.rise),sunset:days.map(d=>d.set),temperature_2m_min:days.map(d=>d.min),temperature_2m_max:days.map(d=>d.max),
      weather_code:days.map(d=>d.code==null?null:(codeMap[+d.code]??999)),
      precipitation_probability_max:days.map(d=>d.rain),uv_index_max:days.map(d=>d.uv),
-     rows:days.map((d,i)=>({date:d.date,max:d.max,min:d.min,sunrise:d.rise,sunset:d.set,code:d.code==null?null:(codeMap[+d.code]??999),label:d.label,rain:d.rain,uv:d.uv}))}}
+     rows:days.map(d=>({date:d.date,max:d.max,min:d.min,sunrise:d.rise,sunset:d.set,code:d.code==null?null:(codeMap[+d.code]??999),label:d.label,rain:d.rain,rainPeriod:d.rainPeriod,uv:d.uv}))}}
 }
 function configOf(env){
  const host=env.QWEATHER_HOST,key=env.QWEATHER_KEY
@@ -61,9 +70,10 @@ async function loadAlerts(lat,lon,fetcher=fetch,env=process.env){
  const url=new URL('https://'+host+'/weatheralert/v1/current/'+lat.toFixed(2)+'/'+lon.toFixed(2))
  url.search=new URLSearchParams({lang:'zh'})
  const data=await get(url,fetcher,{headers:{'X-QW-Api-Key':key}})
- return {providerId:'qweather',alerts:Array.isArray(data.alerts)?data.alerts:[],attributions:(data.metadata&&data.metadata.attributions)||[]}
+ if(!Array.isArray(data.alerts))throw Error('Malformed alerts')
+ return {providerId:'qweather',alerts:data.alerts,attributions:(data.metadata&&data.metadata.attributions)||[]}
 }
-// 空气质量：QWeather v1 airquality current。优先取 us-epa 指数（与 Open-Meteo us_aqi 口径一致），否则 qaqi。
+// 空气质量：只使用与 Open-Meteo us_aqi 同口径的 us-epa。
 async function loadAir(lat,lon,fetcher=fetch,env=process.env){
  const {host,key}=configOf(env)
  const url=new URL('https://'+host+'/airquality/v1/current/'+lat.toFixed(2)+'/'+lon.toFixed(2))

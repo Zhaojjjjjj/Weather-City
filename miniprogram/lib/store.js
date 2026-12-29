@@ -1,8 +1,8 @@
 // 存储纯逻辑：最近地点、收藏、天气/空气/预警缓存。显式注入 get/set，便于离线测试。
-// 缓存规则：命中后刷新时间戳并按 LRU 重排；2 小时内失败可回退标记为“上次缓存”，过期即丢弃。
-const RECENT='city-weather/recent/v1', FAVORITES='city-weather/favorites/v1', CACHE='city-weather/weather/v1'
+// v1 曾在读取时覆盖获取时间，无法可靠迁移其天气缓存。收藏和历史键不变。
+const RECENT='city-weather/recent/v1', FAVORITES='city-weather/favorites/v1', CACHE='city-weather/weather/v2'
 const RECENT_MAX=6, CACHE_MAX=8, FAVORITES_MAX=12
-const STALE=2*60*60*1000
+const STALE=require('./config').stale
 function read(store,key){try{const v=store.get(key);return v==null?null:v}catch(e){return null}}
 function write(store,key,v){try{store.set(key,v);return true}catch(e){return false}}
 function validPlace(p){
@@ -37,7 +37,7 @@ function toggleFavorite(store,p,lookup){
 }
 function isFavorite(store,p){return loadFavorites(store).some(r=>r.id===p.id)}
 // ---- 天气缓存 ----
-// 记录结构：{id,lat,lon,providerId,time,points,daily,air,alerts}
+// time 是成功获取时间，dataAt 是供应商数据时间。数组顺序表示最近访问。
 function pointsValid(points,weather){
   return Array.isArray(points)&&points.length>0&&points.every(q=>q&&typeof q.label==='string'&&typeof q.day==='boolean'&&q.sky===weather.type(q.code))
 }
@@ -52,32 +52,28 @@ function cacheHit(rec,p,providerId,weather,now=Date.now()){
   if(!rec)return null
   if((rec.providerId||'open-meteo')!==providerId)return null
   if(!pointsValid(rec.points,weather))return null
-  if(!Array.isArray(rec.daily)||!rec.daily.length)return null
   const age=now-rec.time
   if(!Number.isFinite(age)||age<0||age>=STALE)return null
+  if(Number.isFinite(rec.dataAt)&&now-rec.dataAt>=STALE)return null
   return rec
 }
-// 命中后：更新记录时间戳并按 LRU 提至最前（缓存刷新时用新数据；只读命中用 touchHit）。
-function touchHit(store,p,rec,weather,now=Date.now()){
-  const list=(Array.isArray(read(store,CACHE))?read(store,CACHE):[]).filter(r=>r&&r.id!==p.id)
-  const next=[Object.assign({},rec,{id:p.id,lat:p.lat,lon:p.lon,time:now}),...list].slice(0,CACHE_MAX)
-  write(store,CACHE,next)
-  return next
+function touchHit(store,p,rec){
+  const {list}=cacheRecord(store,p)
+  write(store,CACHE,touch(list.filter(Boolean),rec,CACHE_MAX))
 }
-function storeCache(store,p,payload,providerId,now=Date.now(),weather=require('./weather')){
-  const list=(Array.isArray(read(store,CACHE))?read(store,CACHE):[]).filter(r=>r&&r.id!==p.id)
-  const rec={id:p.id,lat:p.lat,lon:p.lon,providerId,time:now,
-    points:payload.points,daily:payload.daily||[],air:payload.air||null,alerts:payload.alerts||[]}
-  const next=[rec,...list].slice(0,CACHE_MAX)
-  write(store,CACHE,next)
+function storeCache(store,p,payload,providerId,now=Date.now()){
+  const {list,rec:previous}=cacheRecord(store,p)
+  const rec={id:p.id,lat:p.lat,lon:p.lon,providerId,time:now,dataAt:payload.dataAt??null,
+    points:payload.points,daily:payload.daily||[],air:payload.air??(previous&&previous.providerId===providerId?previous.air:null)}
+  write(store,CACHE,touch(list.filter(Boolean),rec,CACHE_MAX))
   return rec
 }
 // 空气/预警晚到：只合并字段，不改变 time，避免影响天气新鲜度判断。
-function mergeExtras(store,p,patch){
-  const list=Array.isArray(read(store,CACHE))?read(store,CACHE):[]
+function mergeExtras(store,p,patch,providerId){
+  const {list}=cacheRecord(store,p)
   let changed=false
   const next=list.map(r=>{
-    if(!r||r.id!==p.id||r.lat!==p.lat||r.lon!==p.lon)return r
+    if(!r||r.id!==p.id||r.lat!==p.lat||r.lon!==p.lon||providerId&&r.providerId!==providerId)return r
     changed=true;return Object.assign({},r,patch)
   })
   if(changed)write(store,CACHE,next)

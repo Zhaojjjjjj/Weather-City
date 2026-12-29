@@ -73,6 +73,10 @@
 .h-time{font-size:21rpx;line-height:1.2;opacity:.86}
 .w-icon{height:50rpx;width:50rpx}
 .h-temp{font-size:26rpx;line-height:1;font-weight:550}
+.h-rain{font-size:17rpx;line-height:1.1;opacity:.84}
+.period-status{font-size:21rpx;opacity:.75;margin:13rpx 34rpx 0}
+.alert-status{margin:0 34rpx 14rpx}
+.data-line{display:block}
 .metrics{margin-top:13rpx;border-top:1rpx solid rgba(116,146,159,.2);padding-top:23rpx}
 .reading{align-items:flex-start;flex-direction:column;gap:9rpx;min-width:25%}
 .reading:last-child{min-width:23%}

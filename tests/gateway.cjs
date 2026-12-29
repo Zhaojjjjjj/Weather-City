@@ -64,6 +64,7 @@ assert.equal(upstream('/unrelated'),null)
     assert.equal((await fetch(qbase+'/v1/cn-air')).status,400,'缺省坐标拒绝')
     assert.equal((await fetch(qbase+'/v1/cn-air?latitude=&longitude=')).status,400,'空坐标拒绝')
     assert.equal((await fetch(qbase+'/v1/cn-alerts?latitude=abc&longitude=121')).status,400,'非法坐标拒绝')
+    assert.equal((await fetch(qbase+'/v1/cn-forecast?latitude=%20&longitude=121')).status,400,'天气和附加接口使用同样的坐标校验')
   }finally{
     qserver.close()
     if(prevHost==null)delete process.env.QWEATHER_HOST;else process.env.QWEATHER_HOST=prevHost
@@ -84,6 +85,14 @@ assert.equal(upstream('/unrelated'),null)
     assert.ok(forecastHits>=1)
     // 未配置和风密钥时国内端点 503
     assert.equal((await go('/v1/cn-forecast?latitude=31&longitude=121')).status,503)
+    let limited=false
+    for(let i=0;i<70;i++){
+      const response=await go('/v1/search?name=Shanghai')
+      if(response.status!==429)continue
+      assert.match(response.headers.get('retry-after')||'',/^\d+$/)
+      limited=true;break
+    }
+    assert.ok(limited,'每 IP 限流实际返回 429')
     console.log('PASS optional gateway: fixed routes, tile cache, cn routes, per-IP rate limit, error paths')
   }finally{server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -5,6 +5,7 @@
 const http=require('node:http')
 const qweather=require('./qweather.cjs')
 const weather=require('../miniprogram/lib/weather')
+const MAX_BODY=3*1024*1024
 const config={geocoding:'https://geocoding-api.open-meteo.com/v1/search',forecast:'https://api.open-meteo.com/v1/forecast',tiles:'https://tiles.openfreemap.org/planet/latest'}
 // 固定上游 + 有限路径参数校验。不接受任意转发目标。
 function upstream(route){
@@ -16,11 +17,10 @@ function upstream(route){
     target=new URL(config.geocoding)
     target.search=new URLSearchParams({name,count:16,language:'zh',format:'json'})
   }else if(pathname==='/v1/forecast'){
-    if(!q.get('latitude')||!q.get('longitude'))return null
-    const lat=Number(q.get('latitude')),lon=Number(q.get('longitude'))
-    if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return null
+    const p=coord(q)
+    if(!p)return null
     target=new URL(config.forecast)
-    target.search=new URLSearchParams(weather.query({lat,lon}))
+    target.search=new URLSearchParams(weather.query(p))
   }else{
     const m=pathname.match(/^\/planet\/latest\/14\/(\d{1,5})\/(\d{1,5})\.pbf$/)
     if(!m||+m[1]>=16384||+m[2]>=16384)return null
@@ -62,9 +62,8 @@ function create(fetcher=fetch,opts={}){
     let target,routeKind='open'
     const u=req.url||'/'
     const pathOnly=u.split('?')[0]
-    if(pathOnly==='/v1/cn-forecast'){routeKind='cn-forecast';target=(()=>{try{return upstream(u.replace('/v1/cn-forecast','/v1/forecast'))}catch{return null}})()}
-    else if(pathOnly==='/v1/cn-air'||pathOnly==='/v1/cn-alerts'){
-      routeKind=pathOnly==='/v1/cn-air'?'cn-air':'cn-alerts'
+    if(['/v1/cn-forecast','/v1/cn-air','/v1/cn-alerts'].includes(pathOnly)){
+      routeKind=pathOnly.slice(4)
       let params
       try{params=new URL(u,'http://x').searchParams}catch{return answer(400,'{}')}
       target=coord(params)
@@ -78,16 +77,17 @@ function create(fetcher=fetch,opts={}){
     const seen=ipWindow.get(ip)
     const perIp=seen&&seen.minute===tick?seen.count:0
     if(active>=8||++count>120||perIp>=60){
-      note({event:'rate_limited',route:routeKind,ip})
-      return answer(429,'{}')
+      note({event:'rate_limited',route:routeKind})
+      return answer(429,'{}','application/json',{'Retry-After':String(active>=8?1:60-Math.floor(Date.now()/1000)%60)})
     }
     ipWindow.set(ip,{minute:tick,count:perIp+1})
     active++
+    const started=Date.now()
+    res.once('finish',()=>note({event:'request',route:routeKind,status:res.statusCode,durationMs:Date.now()-started}))
     try{
       if(routeKind==='cn-forecast'||routeKind==='cn-air'||routeKind==='cn-alerts'){
         if(!process.env.QWEATHER_KEY||!process.env.QWEATHER_HOST)return answer(503,'{}')
-        const lat=routeKind==='cn-forecast'?Number(target.searchParams.get('latitude')):target.lat
-        const lon=routeKind==='cn-forecast'?Number(target.searchParams.get('longitude')):target.lon
+        const {lat,lon}=target
         // 坐标取 2 位小数（≈1km）做缓存键，与 QWeather 取整精度一致。
         const key=routeKind+':'+lat.toFixed(2)+','+lon.toFixed(2)
         const hit=short.get(key)
@@ -108,7 +108,7 @@ function create(fetcher=fetch,opts={}){
       const chunks=[];let len=0
       for await(const chunk of r.body){
         len+=chunk.length
-        if(len>3*1024*1024)throw new Error('payload too large')
+        if(len>MAX_BODY)throw new Error('payload too large')
         chunks.push(Buffer.from(chunk))
       }
       const b=Buffer.concat(chunks)
@@ -116,7 +116,7 @@ function create(fetcher=fetch,opts={}){
       else JSON.parse(b.toString('utf8'))
       return answer(200,b,isTile?'application/vnd.mapbox-vector-tile':'application/json',isTile?{'X-Cache':'miss'}:{})
     }catch(e){
-      note({event:'error',route:routeKind,message:String(e&&e.message||e).slice(0,120)})
+      note({event:'error',route:routeKind,reason:e?.name==='TimeoutError'?'timeout':'upstream'})
       return answer(502,'{}')
     }finally{active--}
   })

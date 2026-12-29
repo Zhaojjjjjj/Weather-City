@@ -5,8 +5,12 @@ const weather=require('../../lib/weather')
 const store=require('../../lib/store')
 const search=require('../../lib/search')
 const renderer=require('../../lib/renderer')
+const availability=require('../../lib/availability')
+const share=require('../../lib/share')
+const {hasLandmark}=require('../../lib/geometry')
 const {theme}=require('../../lib/tone')
 const RETRY_DELAYS=[30000,60000,120000]
+const ALERT_REFRESH=60000, ALERT_MAX_AGE=120000
 const wxStore={get:k=>wx.getStorageSync(k),set:(k,v)=>wx.setStorageSync(k,v)}
 function pageGradient(t){return 'linear-gradient(175deg,'+t.sky+' 0%,'+t.glow+' 46%,'+t.base+' 84%)'}
 function distance(t){return Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)}
@@ -24,9 +28,10 @@ Page({
     mapLabel:'城市示意',mapDetail:'',mapLive:false,style:pageGradient(initial),ink:initial.ink,dark:false,paused:false,
     provider:'Open-Meteo',credits:'',query:'',searching:false,searchStatus:'',results:[],recent:[],favorites:[],hot:places.hot,provinces:places.provinces,cnCount:places.domestic.length,province:'',
     air:null,alerts:[],showAlert:-1,isFavorite:false,
+    availability:{...availability.forecast('loading'),air:availability.entry('loading'),alerts:availability.entry('unsupported')},
     modes:weather.modes,mode:0,showModes:false,info:false,canvasError:false
   },
-  onLoad(){
+  onLoad(options){
     this._net=net.create();this._epoch=0;this._search=0;this._active=true;this._lastAttempt=0;this._failCount=0
     this._tileCache=new Map()
     const sys=wx.getWindowInfo?wx.getWindowInfo():wx.getSystemInfoSync()
@@ -38,17 +43,20 @@ Page({
     const recent=store.loadRecent(wxStore,places.restore)
     const favorites=store.loadFavorites(wxStore,places.restore)
     this.setData({pad,header,cap,recent,favorites})
-    this._mode=0
-    this.select(recent[0]||places.curated[0],!!conf.startInDemo)
+    const incoming=share.read(options)
+    this._mode=incoming.mode??0
+    this._requestedHour=incoming.time
+    this.select(incoming.place||recent[0]||places.curated[0],incoming.place?incoming.mode!==null:!!conf.startInDemo)
     this._searchCtl=search.create(places,{
       isDemo:()=>this.data.demo,
       search:q=>this._net.search(q),
       onCancel:()=>this._net.cancel('search'),
       onResults:r=>{if(!this._dead)this.setData({results:r.results,searchStatus:r.status})}
     })
-    this.unwatchNetwork=wx.onNetworkStatusChange?wx.onNetworkStatusChange(r=>{
-      if(r&&r.isConnected&&this._active&&!this.data.demo){this._failCount=0;this.refresh()}
-    }):null
+    this._networkListener=r=>{
+      if(r&&r.isConnected&&this._active&&!this.data.demo&&!this._pending)this.refresh()
+    }
+    if(wx.onNetworkStatusChange)this.unwatchNetwork=wx.onNetworkStatusChange(this._networkListener)
   },
   onReady(){this.prepareCanvas()},
   prepareCanvas(){
@@ -68,32 +76,34 @@ Page({
   onShow(){
     this._active=true;this.visibility()
     const age=Date.now()-this._lastAttempt
-    if(this._place&&!this.data.demo&&age>this.retryDelay())this.refresh()
+    this.checkFreshness()
+    if(this._place&&!this.data.demo&&!this._pending&&age>=this.retryDelay())this.refresh()
     this.watch()
   },
-  onHide(){this._active=false;clearInterval(this._tick);this.visibility()},
+  onHide(){this._active=false;clearInterval(this._tick);clearTimeout(this._retryTimer);this.visibility()},
   onUnload(){
     this._dead=true;this._epoch++;this._search++
     clearInterval(this._tick);clearTimeout(this._skyTimer);clearTimeout(this._seek);clearTimeout(this._resize);clearTimeout(this._retryTimer)
     if(this._searchCtl)this._searchCtl.cancel()
-    if(this.unwatchNetwork)this.unwatchNetwork()
+    if(typeof this.unwatchNetwork==='function')this.unwatchNetwork()
+    else if(wx.offNetworkStatusChange)wx.offNetworkStatusChange(this._networkListener)
     this._net.cancel();if(this._engine)this._engine.destroy()
   },
   onShareAppMessage(){
-    const p=this._place,pt=this.data.point
-    return {title:pt?p.name+' · '+pt.temp+'° '+pt.label+' | 晴屿':'晴屿 · 微缩城市天气',path:'/pages/home/home'}
+    const {title,query}=this.onShareTimeline()
+    return {title,path:'/pages/home/home'+(query?'?'+query:'')}
   },
   onShareTimeline(){
-    const p=this._place,pt=this.data.point
-    return {title:pt?p.name+' · '+pt.temp+'° '+pt.label+' | 晴屿':'晴屿 · 微缩城市天气'}
+    return share.write(this._place,this.data.point,this.data.active>0,this.data.demo,this._mode,this.data.availability.current.status==='cache')
   },
   retryDelay(){return this._failCount>0?RETRY_DELAYS[Math.min(this._failCount-1,RETRY_DELAYS.length-1)]:conf.fresh},
-  retryDelayAfterFail(){return RETRY_DELAYS[Math.min(this._failCount-1,RETRY_DELAYS.length-1)]||conf.fresh},
   watch(){
     clearInterval(this._tick)
     this._tick=setInterval(()=>{
-      if(!this._active||this.data.demo||this.data.searching)return
-      if(Date.now()-this._lastAttempt>=this.retryDelay())this.refresh()
+      if(!this._active||this.data.demo)return
+      this.checkFreshness()
+      if(!this.data.searching&&!this._pending&&Date.now()-this._lastAttempt>=this.retryDelay())this.refresh()
+      else if(this.hasAlerts(this._place)&&!this._alertsPending&&Date.now()-this._alertsAttempt>=ALERT_REFRESH)this.fetchAlerts(this._place,this._epoch,true)
     },15000)
   },
   visibility(){
@@ -108,98 +118,157 @@ Page({
   select(p,demo,force=false){
     if(!store.validPlace(p))return
     const serial=++this._epoch
-    this._net.cancel('weather');this._net.cancel('tiles');this._net.cancel('air');this._net.cancel('alerts')
-    const same=this._place&&this._place.id===p.id
+    this._net.cancel('weather');this._net.cancel('air');this._net.cancel('alerts')
+    this._pending=this._alertsPending=false
+    const same=this._place&&this._place.id===p.id&&this._place.lat===p.lat&&this._place.lon===p.lon
+    const sameMode=same&&this.data.demo===demo&&(!demo||this.data.mode===this._mode)
+    if(!sameMode){this._failCount=0;this._hourTime=this._requestedHour||''}
+    this._requestedHour=''
+    clearTimeout(this._retryTimer)
     if(!same){
       const cached=this._tileCache.get(p.id)
-      if(cached){this._tiles=cached.tiles;this._tileCache.delete(p.id);this._tileCache.set(p.id,{tiles:cached.tiles})}
+      if(cached&&cached.lat===p.lat&&cached.lon===p.lon){this._tiles=cached.tiles;this._tileCache.delete(p.id);this._tileCache.set(p.id,cached)}
       else this._tiles=null
     }
-    this._place=p;this._lastAttempt=Date.now()
-    const haveMap=!!this._tiles
-    const isFav=store.isFavorite(wxStore,p)
-    this.setData({city:p,demo,showModes:false,showAlert:-1,isFavorite:isFav,mapLabel:haveMap?'地图轮廓':'城市示意',mapLive:haveMap,
-      mapDetail:haveMap?'已加载地图建筑轮廓':demo?'离线地标与街区示意':'正在获取街区轮廓',mode:this._mode})
+    this._place=p;this._lastAttempt=Date.now();this._weatherRecord=null
+    this.setData({city:p,demo,showModes:false,showAlert:sameMode?this.data.showAlert:-1,isFavorite:store.isFavorite(wxStore,p),mode:this._mode})
+    this.updateMap(p,demo,sameMode)
     this.visibility()
     if(demo){
       const pts=weather.demo(this._mode)
-      this.present(pts,{daily:pts.daily,air:null,alerts:[]},'天气演示','')
+      this.setData({air:null,alerts:[]})
+      this.setAvailability('air',availability.entry('demo'))
+      this.setAvailability('alerts',availability.entry('demo'))
+      this.present({points:pts,daily:pts.daily},'demo','天气演示')
       return
     }
-    this._failCount=0
-    if(conf.liveMap&&!haveMap){
-      this._net.city(p).then(parts=>{
-        if(serial!==this._epoch)return
-        this._tiles=parts;this._tileCache.set(p.id,{tiles:parts});if(this._tileCache.size>2)this._tileCache.delete(this._tileCache.keys().next().value)
-        this.setData({mapLabel:'地图轮廓',mapLive:true,mapDetail:'OpenFreeMap 建筑轮廓，部分高度估算'});this.draw()
-      }).catch(()=>{
-        if(serial!==this._epoch)return
-        this._net.cancel('tiles')
-        this.setData({mapLabel:'城市示意',mapLive:false,mapDetail:'地图未加载或建筑不足，当前街区为示意'})
-      })
-    }else if(!conf.liveMap&&!haveMap)this.setData({mapDetail:'地图加载已关闭，当前街区为示意'})
     const providerId=this.providerFor(p)
-    const hit=store.cacheRecord(wxStore,p,weather)
+    const hit=store.cacheRecord(wxStore,p)
     const cached=store.cacheHit(hit.rec,p,providerId,weather)
+    const sameProvider=hit.rec&&hit.rec.providerId===providerId
+    this.fetchAir(p,serial,providerId,sameProvider?hit.rec.air:null,force)
+    if(this.hasAlerts(p))this.fetchAlerts(p,serial,sameMode)
+    else{this.setData({alerts:[]});this.setAvailability('alerts',availability.entry('unsupported'))}
     if(cached&&!force&&Date.now()-cached.time<conf.fresh){
       this._lastAttempt=cached.time
-      store.touchHit(wxStore,p,cached,weather)
-      this.present(cached.points,{daily:cached.daily,air:cached.air,alerts:cached.alerts},'最近更新','')
+      store.touchHit(wxStore,p,cached)
+      this.present(cached,'cache','最近更新')
       return
     }
-    this.present(cached?cached.points:[],cached?{daily:cached.daily,air:cached.air,alerts:cached.alerts}:{daily:[],air:null,alerts:[]},cached?'缓存 · 更新中':'正在更新','')
+    this._pending=true
+    this.present(cached,cached?'cache':'loading',cached?'缓存 · 更新中':'正在更新')
     this._net.forecast(p).then(points=>{
       if(serial!==this._epoch)return
-      this._lastAttempt=Date.now();this._failCount=0
-      const payload={points,daily:points.daily||[],air:cached?cached.air:null,alerts:cached?cached.alerts:[]}
-      store.storeCache(wxStore,p,payload,providerId,Date.now(),weather)
-      this.present(points,payload,'当前天气','')
-      this.fetchExtras(p,serial,providerId)
+      this._pending=false;this._lastAttempt=Date.now();this._failCount=0
+      const rec=store.storeCache(wxStore,p,{points,daily:points.daily,dataAt:points.dataAt,air:this.data.air},providerId,this._lastAttempt)
+      this.present(rec,'live','当前天气')
     }).catch(e=>{
       if(serial!==this._epoch)return
-      this._failCount++
+      this._pending=false;this._lastAttempt=Date.now();this._failCount++
       const fallback=store.cacheHit(hit.rec,p,providerId,weather)
       if(fallback){
-        store.touchHit(wxStore,p,fallback,weather)
-        this.present(fallback.points,{daily:fallback.daily,air:fallback.air,alerts:fallback.alerts},'上次缓存',errorText(e))
-      }else this.present([],{daily:[],air:null,alerts:[]},'暂无实况',errorText(e))
+        store.touchHit(wxStore,p,store.cacheRecord(wxStore,p).rec||fallback)
+        this.present(fallback,'cache','上次缓存',errorText(e))
+      }else this.present(null,'unavailable','暂无实况',errorText(e))
       this.scheduleRetry(serial)
     })
   },
+  updateMap(p,demo,sameMode){
+    const fallback=hasLandmark(p)?'特色地标':'城市示意'
+    const show=(mapDetail,mapLive=false)=>this.setData({mapLabel:mapLive?'地图轮廓':fallback,mapLive,mapDetail})
+    if(!sameMode){this._mapEpoch=(this._mapEpoch||0)+1;this._net.cancel('tiles');this._mapPending=false;this._mapAttempt=null}
+    if(this._tiles)return show('OpenFreeMap 建筑轮廓，部分高度估算',true)
+    if(demo||!conf.liveMap)return show(demo?'离线街区示意':'地图加载已关闭，当前街区为示意')
+    if(this._mapPending||this._mapAttempt!==null&&Date.now()-this._mapAttempt<60000)return
+    const serial=this._mapEpoch
+    this._mapPending=true;this._mapAttempt=Date.now();show('正在获取街区轮廓')
+    this._net.city(p).then(parts=>{
+      if(this._dead||serial!==this._mapEpoch)return
+      this._mapPending=false;this._tiles=parts
+      this._tileCache.set(p.id,{tiles:parts,lat:p.lat,lon:p.lon})
+      if(this._tileCache.size>2)this._tileCache.delete(this._tileCache.keys().next().value)
+      show('OpenFreeMap 建筑轮廓，部分高度估算',true);this.draw()
+    }).catch(()=>{
+      if(this._dead||serial!==this._mapEpoch)return
+      this._mapPending=false;this._net.cancel('tiles')
+      show('地图未加载或建筑不足，当前街区为示意')
+    })
+  },
   providerFor(p){return (p.domestic&&conf.domesticForecast)?weather.PROVIDERS.qweather:weather.PROVIDERS.openMeteo},
-  // 空气与预警：独立请求、独立降级；晚到结果不覆盖新城市，且不重置天气时间戳。
-  fetchExtras(p,serial,providerId){
+  hasAlerts(p){return !!(p&&p.domestic&&conf.domesticForecast)},
+  setAvailability(key,value){this.setData({availability:{...this.data.availability,[key]:value}})},
+  fetchAir(p,serial,providerId,cached,force){
+    const airProvider=p.domestic&&this._net.endpoints().cnAir?weather.PROVIDERS.qweather:weather.PROVIDERS.openMeteo
+    const usable=cached&&cached.providerId===airProvider&&availability.airFresh(cached)?cached:null
+    const show=(air,status)=>{
+      this.setData({air})
+      this.setAvailability('air',availability.entry(status,airProvider,air?.receivedAt,air?.dataAt,air?.time,air?.credits))
+    }
+    show(usable,usable?'cache':'loading')
+    if(usable&&!force&&Date.now()-usable.receivedAt<conf.fresh)return
     this._net.air(p).then(air=>{
       if(serial!==this._epoch)return
-      if(!air){this.setData({air:null});return}
-      this.setData({air})
-      store.mergeExtras(wxStore,p,{air},weather)
-    }).catch(()=>{if(serial===this._epoch)this.setData({air:null})})
-    if(providerId!==weather.PROVIDERS.qweather){if(this.data.alerts.length)this.setData({alerts:[],showAlert:-1});return}
-    this._net.alerts(p).then(alerts=>{
+      const current=air&&{...air,receivedAt:Date.now()}
+      if(!availability.airFresh(current)){const fallback=availability.airFresh(usable)?usable:null;return show(fallback,fallback?'cache':'unavailable')}
+      show(current,'live')
+      store.mergeExtras(wxStore,p,{air:current},providerId)
+    }).catch(()=>{if(serial===this._epoch){const fallback=availability.airFresh(usable)?usable:null;show(fallback,fallback?'cache':'unavailable')}})
+  },
+  fetchAlerts(p,serial,keep=false){
+    const provider=weather.PROVIDERS.qweather
+    this._alertsAttempt=Date.now();this._alertsPending=true
+    if(!keep||!['live','empty'].includes(this.data.availability.alerts.status)){
+      this.setData({alerts:[],showAlert:-1});this.setAvailability('alerts',availability.entry('loading',provider))
+    }
+    this._net.alerts(p).then(({items,credits})=>{
       if(serial!==this._epoch)return
-      this.setData({alerts:Array.isArray(alerts)?alerts:[],showAlert:-1})
-      store.mergeExtras(wxStore,p,{alerts:Array.isArray(alerts)?alerts:[]},weather)
-    }).catch(()=>{if(serial===this._epoch)this.setData({alerts:[],showAlert:-1})})
+      this._alertsPending=false
+      const opened=this.data.alerts[this.data.showAlert]?.id
+      this.setData({alerts:items,showAlert:items.findIndex(a=>a.id===opened)})
+      this.setAvailability('alerts',availability.entry(items.length?'live':'empty',provider,Date.now(),items[0]?.issuedAt,'',credits))
+    }).catch(()=>{
+      if(serial!==this._epoch)return
+      this._alertsPending=false;this.setData({alerts:[],showAlert:-1})
+      this.setAvailability('alerts',availability.entry('unavailable',provider))
+    })
+  },
+  checkFreshness(){
+    if(this.data.demo)return
+    const now=Date.now(),rec=this._weatherRecord
+    if(rec&&!store.cacheHit(rec,this._place,rec.providerId,weather,now))this.present(null,'unavailable','暂无实况','天气数据已过期')
+    if(this.data.air&&!availability.airFresh(this.data.air,now)){
+      this.setAvailability('air',{...this.data.availability.air,status:'unavailable',label:'暂不可用'})
+      this.setData({air:null})
+    }
+    const alerts=this.data.availability.alerts
+    const items=this.data.alerts.filter(a=>a.expiresAt===null||a.expiresAt>now)
+    const expired=alerts.receivedAt!==null&&now-alerts.receivedAt>=ALERT_MAX_AGE
+    if(expired||items.length!==this.data.alerts.length){
+      const visible=expired?[]:items
+      this.setData({alerts:visible,showAlert:-1})
+      if(!visible.length)this.setAvailability('alerts',availability.entry('unavailable',weather.PROVIDERS.qweather))
+    }
   },
   scheduleRetry(serial){
     clearTimeout(this._retryTimer)
-    if(this._dead||this.data.demo)return
-    const delay=this.retryDelayAfterFail()
+    if(this._dead||!this._active||this.data.demo)return
+    const delay=this.retryDelay()
     this._retryTimer=setTimeout(()=>{
       if(this._dead||serial!==this._epoch||!this._active)return
-      if(!this.data.demo)this.refresh()
+      if(!this.data.demo&&!this.data.searching&&!this._pending)this.refresh()
     },delay)
   },
-  present(points,extras,source,notice){
-    points=Array.isArray(points)?points:[]
+  present(record,status,source,notice=''){
+    this._weatherRecord=status==='demo'?null:record
+    const points=record?.points||[],daily=record?.daily||[]
     this._data=points
     const current=points[0]||{}
-    const pid=current.providerId||this.providerFor(this._place)
-    const provider=weather.providerName(pid)
-    this.setData({points,daily:(extras&&extras.daily)||[],air:(extras&&extras.air)||null,
-      alerts:(extras&&extras.alerts)||[],showAlert:-1,source,notice,active:0,provider,credits:current.attributions||''})
-    this.pick(0)
+    const pid=this.providerFor(this._place)
+    const forecast=availability.forecast(status,pid,record)
+    const index=this._hourTime?points.findIndex(p=>p.time===this._hourTime):-1
+    if(index<0&&(status==='live'||status==='demo'))this._hourTime=''
+    this.setData({points,daily,source,notice,provider:weather.providerName(pid),credits:current.attributions||'',availability:{...this.data.availability,...forecast}})
+    this.pick(Math.max(index,0))
   },
   pick(i){
     const point=this._data[i]||null
@@ -216,7 +285,7 @@ Page({
   },
   chooseHour(e){
     const i=Number(e.currentTarget.dataset.index)
-    if(this._data[i])this.pick(i)
+    if(this._data[i]){this._hourTime=i?this._data[i].time:'';this.pick(i)}
   },
   toggleAlert(e){
     const i=Number(e.currentTarget.dataset.index)||0

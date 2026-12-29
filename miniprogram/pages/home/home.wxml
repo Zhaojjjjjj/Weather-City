@@ -10,8 +10,8 @@
   <view class="location"><text>{{city.province?city.province:city.country}}</text><text wx:if="{{city.spot}}"> · {{city.spot}}</text></view>
   <view class="readout">
     <view class="temperature">{{point?point.temp:'–'}}<text class="degree">°</text></view>
-    <view class="summary" bindtap="refresh"><text class="condition">{{point?point.label:source}}</text><text class="range">{{point?point.range:notice?'点击重试':'请稍候'}}</text></view>
-    <view class="source" bindtap="refresh"><view class="micro {{demo?'sim':''}}"><view class="beacon"></view>{{demo?'天气演示':active?'逐时预报':source}}</view><text class="date">{{point?(demo?'模拟':point.date):''}} {{point?point.clock:''}}</text></view>
+    <view class="summary" bindtap="refresh"><text class="condition">{{point?point.label:source}}</text><text class="range">{{point?point.range:notice?'点击重试':'请稍候'}}</text><text class="range" wx:if="{{active&&point&&point.rain}}">降水 {{point.rain}}</text></view>
+    <view class="source" bindtap="refresh"><view class="micro {{demo?'sim':''}}"><view class="beacon"></view>{{demo?'天气演示':active?(availability.hourly.status==='cache'?'缓存预报':'逐时预报'):source}}</view><text class="date">{{point?(demo?'模拟':point.date):''}} {{point?point.clock:''}}</text></view>
   </view>
   <view class="stage">
     <canvas type="2d" id="scene" class="scene {{searching||showModes||info?'covering':''}}" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="touchEnd" aria-label="微缩城市，拖动旋转，双指缩放"></canvas>
@@ -30,9 +30,10 @@
     <view class="alerts" wx:if="{{alerts.length}}">
       <view wx:for="{{alerts}}" wx:key="id" class="alert-item {{item.color}}" data-index="{{index}}" bindtap="toggleAlert">
         <view class="alert-head"><text class="alert-tag">预警</text><text class="alert-title">{{item.headline}}</text></view>
-        <text class="alert-text" wx:if="{{showAlert===index}}">{{item.description}}</text>
+        <view wx:if="{{showAlert===index}}"><text class="alert-text">{{item.description}}</text><text class="alert-text" wx:if="{{item.instruction}}">{{item.instruction}}</text></view>
       </view>
     </view>
+    <view class="period-status alert-status" wx:if="{{!demo&&availability.alerts.status==='unavailable'}}">气象预警 · 暂不可用</view>
     <view class="panel-top"><text class="section-title">{{demo?'模拟时段':'逐时天气'}}</text>
       <view class="link" bindtap="refresh" wx:if="{{demo}}">返回当前天气 ↗</view>
       <view class="link" bindtap="refresh" wx:else>刷新天气 ↻</view>
@@ -43,10 +44,12 @@
           <text class="h-time">{{item.title}}</text>
           <image class="w-icon" src="../../icons/{{item.icon}}.svg" />
           <text class="h-temp">{{item.temp}}°</text>
+          <text class="h-rain" wx:if="{{item.rain}}" aria-label="降水概率 {{item.rain}}">{{item.rain}}</text>
         </view>
       </view>
     </scroll-view>
     <view class="empty" wx:else><text>拖动街区可旋转，双指可缩放</text><view class="try" bindtap="openModes">试试晴天、雨夜或落雪 →</view></view>
+    <view class="period-status" wx:if="{{point&&points.length===1&&!demo}}">逐时天气 · {{availability.hourly.label}}</view>
     <scroll-view scroll-x="{{true}}" class="days" wx:if="{{daily.length}}">
       <view class="day-track">
         <view wx:for="{{daily}}" wx:key="date" class="day">
@@ -54,17 +57,18 @@
           <image class="d-icon" src="../../icons/{{item.icon}}.svg" />
           <text class="d-label">{{item.label}}</text>
           <text class="d-temp">{{item.max}}° / {{item.min}}°</text>
-          <text class="d-rain">{{item.rain}}</text>
+          <text class="d-rain" wx:if="{{item.rain}}" aria-label="{{item.rainPeriod}}降水概率 {{item.rain}}">{{item.rainPeriod}} {{item.rain}}</text>
         </view>
       </view>
     </scroll-view>
+    <view class="period-status" wx:if="{{point&&!daily.length&&!demo}}">多日预报 · {{availability.daily.label}}</view>
     <view class="metrics" wx:if="{{point}}">
       <view class="reading"><text class="met-name">体感温度</text><text class="met-value">{{point.feels}}</text></view>
       <view class="reading"><text class="met-name">相对湿度</text><text class="met-value">{{point.humidity}}</text></view>
       <view class="reading"><text class="met-name">{{point.windLabel}}</text><text class="met-value">{{point.wind}}<text class="unit"> km/h</text></text></view>
-      <view class="reading" wx:if="{{air}}"><text class="met-name">空气质量</text><text class="met-value">{{air.aqi}}<text class="unit"> {{air.label}}</text></text></view>
+      <view class="reading" wx:if="{{air&&!active}}"><text class="met-name">空气质量{{availability.air.status==='cache'?' · 缓存':''}}</text><text class="met-value">{{air.aqi}}<text class="unit"> {{air.label}}</text></text></view>
     </view>
-    <view class="sunline" wx:if="{{point&&point.sunrise}}"><text>日出 {{point.sunrise}} · 日落 {{point.sunset}}</text><text wx:if="{{air&&air.pm25!=null}}">PM2.5 {{air.pm25}}</text></view>
+    <view class="sunline" wx:if="{{point&&point.sunrise||air&&!active&&air.pm25!=null}}"><text wx:if="{{point&&point.sunrise}}">日出 {{point.sunrise}} · 日落 {{point.sunset}}</text><text wx:if="{{air&&!active&&air.pm25!=null}}">PM2.5 {{air.pm25}} μg/m³</text></view>
   </view>
   <view class="credit" bindtap="showInfo"><text>晴屿 · {{demo?'示例数据':provider}} · 数据说明 ⓘ</text>
     <text class="weather-credit" wx:if="{{credits}}">{{credits}}</text>
@@ -116,6 +120,15 @@
       <text class="about">横拖旋转，双指缩放，点右侧回转键复位。点逐时天气，可预览未来时段的城市。</text>
       <text class="about">{{mapDetail}}。地标为艺术造型，模型不作导航依据。</text>
       <text class="about">天气：{{provider}}。按城市当地时间显示；未配置国内网关时使用 Open-Meteo（CC BY 4.0）格点天气。演示数据为虚构。</text>
+      <view class="about" wx:if="{{!demo}}">
+        <text class="data-line">当前天气 · {{availability.current.label}} {{availability.current.localTime}}</text>
+        <text class="data-line">逐时天气 · {{availability.hourly.label}}</text>
+        <text class="data-line">多日预报 · {{availability.daily.label}}</text>
+        <text class="data-line">空气质量 · {{availability.air.label}} {{availability.air.provider}} {{availability.air.localTime}}</text>
+        <text class="data-line">气象预警 · {{availability.alerts.label}} {{availability.alerts.provider}}</text>
+      </view>
+      <text class="about" wx:if="{{availability.air.credits}}">{{availability.air.credits}}</text>
+      <text class="about" wx:if="{{availability.alerts.credits}}">{{availability.alerts.credits}}</text>
       <text class="about">地名：GeoNames via Open-Meteo。街区：OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors（ODbL）。</text>
       <text class="about">演示和本地精确命中不联网搜名，其他在线搜索词会发送给地名服务；选定的城市坐标或瓦片编号用于获取天气与街区，不读取设备定位。</text>
     </view>

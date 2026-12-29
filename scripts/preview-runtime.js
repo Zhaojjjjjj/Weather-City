@@ -58,7 +58,7 @@ const wx={
   }
 }
 function start(){
-  page.onLoad();render();ready=true;page.onReady();page.onShow()
+  page.onLoad(Object.fromEntries(new URLSearchParams(window.location.search)));render();ready=true;page.onReady();page.onShow()
   document.addEventListener('visibilitychange',()=>document.hidden?page.onHide():page.onShow())
   window.addEventListener('pagehide',()=>page.onHide())
   window.addEventListener('pageshow',()=>page.onShow())

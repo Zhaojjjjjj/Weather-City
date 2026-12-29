@@ -234,8 +234,9 @@ function pngStats(buf){
     // 逐时选择与暂停按钮
     await evaluate(`document.querySelectorAll('.hours .hour')[2].click()`)
     await sleep(150)
-    const hour=await evaluate(`(()=>{const h=document.querySelectorAll('.hours .hour');const s=document.querySelector('.hours .hour.selected');return {idx:Array.prototype.indexOf.call(h,s),n:h.length}})()`)
+    const hour=await evaluate(`(()=>{const h=document.querySelectorAll('.hours .hour');const s=document.querySelector('.hours .hour.selected');return {idx:Array.prototype.indexOf.call(h,s),rain:s.querySelector('.h-rain')?.textContent,map:document.querySelector('.map-tag').textContent}})()`)
     assert.equal(hour.idx,2,'逐时选择第 3 项')
+    assert.equal(hour.rain,'80%');assert.match(hour.map,/特色地标/)
     const beforePause=await evaluate(`document.querySelector('.actions .icon-button img').getAttribute('src')`)
     await evaluate(`document.querySelector('.actions .icon-button').click()`)
     await sleep(120)
@@ -254,6 +255,23 @@ function pngStats(buf){
     assert.ok(stats.unique>=64,'截图颜色过少 '+stats.unique)
     assert.ok(stats.brightness>8&&stats.brightness<250,'截图亮度异常 '+stats.brightness.toFixed(1))
     console.log('PASS headless 截图：'+stats.w+'x'+stats.h+'，'+stats.bytes+' 字节，'+stats.unique+' 色，平均亮度 '+stats.brightness.toFixed(1))
+
+    const linked=pathToFileURL(preview)
+    linked.search='city=p1&mode=3&time=2026-01-01T12%3A00'
+    await send('Page.navigate',{url:linked.href})
+    const linkDeadline=Date.now()+10000
+    while(!await evaluate(`document.readyState==='complete'&&location.search.includes('mode=3')&&!!document.querySelector('.hour.selected')`)){
+      if(Date.now()>linkDeadline)throw Error('分享预览未加载')
+      await sleep(80)
+    }
+    for(const [width,height] of [[320,700],[1280,900]]){
+      await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<600})
+      await sleep(500)
+      const layout=await evaluate(`(()=>{const q=s=>document.querySelector(s);const a=q('.summary').getBoundingClientRect(),b=q('.source').getBoundingClientRect();return {city:q('.city-text').textContent,active:q('.hour.selected .h-time').textContent,overflow:document.documentElement.scrollWidth-innerWidth,summary:a.right<=b.left+1&&a.width>0,canvas:q('canvas').width}})()`)
+      assert.equal(layout.city,'北京');assert.equal(layout.active,'12时')
+      assert.ok(layout.overflow<=1&&layout.summary&&layout.canvas>0,'分享页面布局 '+width+': '+JSON.stringify(layout))
+    }
+    console.log('PASS headless 分享：打开北京落雪的指定小时，320px 与 1280px 布局无横向溢出')
 
     assert.deepEqual(externalRequests,[],'演示流程不应发出外部请求')
     assert.deepEqual(pageErrors.filter(e=>!/ERR_BLOCKED_BY_CLIENT/.test(e)),[],'页面无脚本错误')

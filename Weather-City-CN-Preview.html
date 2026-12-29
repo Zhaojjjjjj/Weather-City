@@ -75,6 +75,10 @@
 .h-time{font-size:calc(21 * var(--u));line-height:1.2;opacity:.86}
 .w-icon{height:calc(50 * var(--u));width:calc(50 * var(--u))}
 .h-temp{font-size:calc(26 * var(--u));line-height:1;font-weight:550}
+.h-rain{font-size:calc(17 * var(--u));line-height:1.1;opacity:.84}
+.period-status{font-size:calc(21 * var(--u));opacity:.75;margin:calc(13 * var(--u)) calc(34 * var(--u)) 0}
+.alert-status{margin:0 calc(34 * var(--u)) calc(14 * var(--u))}
+.data-line{display:block}
 .metrics{margin-top:calc(13 * var(--u));border-top:calc(1 * var(--u)) solid rgba(116,146,159,.2);padding-top:calc(23 * var(--u))}
 .reading{align-items:flex-start;flex-direction:column;gap:calc(9 * var(--u));min-width:25%}
 .reading:last-child{min-width:23%}
@@ -149,6 +153,34 @@ img{display:inline-block}
 </style><div id="frame"></div><script>
 const M={},cache={},icons={"../../icons/clear.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48ZyBzdHJva2U9IiNmN2FkNDMiIHN0cm9rZS13aWR0aD0iMi44IiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxwYXRoIGQ9Ik0yNCA1VjEgTTI0IDQ3VjQzIE01IDI0SDEgTTQzIDI0SDQ3IE04IDhMMTEgMTEgTTM3IDM3TDQwIDQwIE04IDQwTDExIDM3IE0zNyAxMUw0MCA4Ii8+PC9nPjxjaXJjbGUgY3g9IjI0IiBjeT0iMjQiIHI9IjE0IiBmaWxsPSIjZmZiZjUxIi8+PGNpcmNsZSBjeD0iMjMiIGN5PSIyMiIgcj0iMTEuMyIgZmlsbD0iI2ZmY2M2NCIvPjwvc3ZnPg==","../../icons/cloud.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIHNjYWxlKC42OCkiPjxwYXRoIGZpbGw9IiM3ZWEyYmIiIGQ9Ik0xMiAzNmExMCAxMCAwIDAgMS0yLTIwIDEzIDEzIDAgMCAxIDI1LTEgMTAuNSAxMC41IDAgMCAxIDEgMjFaIi8+PHBhdGggZmlsbD0iI2NmZGZlYiIgZD0iTTEyIDMzYTggOCAwIDEgMSAuMS0xNiAxMS41IDExLjUgMCAwIDEgMjIuNS40QTguMSA4LjEgMCAxIDEgMzYgMzNaIi8+PHBhdGggZmlsbD0iI2U4ZjJmYiIgZD0iTTExIDI4YTUgNSAwIDAgMSAzLTkgMTAgMTAgMCAwIDEgMTktMWMtMTAgMC0xNCA3LTIyIDEwWiIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg3IDEwKSBzY2FsZSguODUpIj48cGF0aCBmaWxsPSIjN2VhMmJiIiBkPSJNMTIgMzZhMTAgMTAgMCAwIDEtMi0yMCAxMyAxMyAwIDAgMSAyNS0xIDEwLjUgMTAuNSAwIDAgMSAxIDIxWiIvPjxwYXRoIGZpbGw9IiNjZmRmZWIiIGQ9Ik0xMiAzM2E4IDggMCAxIDEgLjEtMTYgMTEuNSAxMS41IDAgMCAxIDIyLjUuNEE4LjEgOC4xIDAgMSAxIDM2IDMzWiIvPjxwYXRoIGZpbGw9IiNlOGYyZmIiIGQ9Ik0xMSAyOGE1IDUgMCAwIDEgMy05IDEwIDEwIDAgMCAxIDE5LTFjLTEwIDAtMTQgNy0yMiAxMFoiLz48L2c+PC9zdmc+","../../icons/effects.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48ZyBzdHJva2U9IiMxODM5NGYiIHN0cm9rZS13aWR0aD0iMS45IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMCA0UTExIDEyIDE4IDEyUTExIDEyIDEwIDIwUTkgMTIgMiAxMlE5IDEyIDEwIDRaTTE5IDJWN00xNi41IDQuNUgyMS41TTE5IDE3VjIxTTE3IDE5SDIxIi8+PC9nPjwvc3ZnPg==","../../icons/fog.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIC01KSI+PHBhdGggZmlsbD0iIzdlYTJiYiIgZD0iTTEyIDM2YTEwIDEwIDAgMCAxLTItMjAgMTMgMTMgMCAwIDEgMjUtMSAxMC41IDEwLjUgMCAwIDEgMSAyMVoiLz48cGF0aCBmaWxsPSIjY2ZkZmViIiBkPSJNMTIgMzNhOCA4IDAgMSAxIC4xLTE2IDExLjUgMTEuNSAwIDAgMSAyMi41LjRBOC4xIDguMSAwIDEgMSAzNiAzM1oiLz48cGF0aCBmaWxsPSIjZThmMmZiIiBkPSJNMTEgMjhhNSA1IDAgMCAxIDMtOSAxMCAxMCAwIDAgMSAxOS0xYy0xMCAwLTE0IDctMjIgMTBaIi8+PC9nPjxwYXRoIHN0cm9rZT0iIzc4OWJhOSIgc3Ryb2tlLXdpZHRoPSIzLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgZD0iTTcgMzZIMzAgTTE5IDQzSDQxIi8+PC9zdmc+","../../icons/mode0.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48ZyBzdHJva2U9IiNmN2FkNDMiIHN0cm9rZS13aWR0aD0iMi44IiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxwYXRoIGQ9Ik0yNCA1VjEgTTI0IDQ3VjQzIE01IDI0SDEgTTQzIDI0SDQ3IE04IDhMMTEgMTEgTTM3IDM3TDQwIDQwIE04IDQwTDExIDM3IE0zNyAxMUw0MCA4Ii8+PC9nPjxjaXJjbGUgY3g9IjI0IiBjeT0iMjQiIHI9IjE0IiBmaWxsPSIjZmZiZjUxIi8+PGNpcmNsZSBjeD0iMjMiIGN5PSIyMiIgcj0iMTEuMyIgZmlsbD0iI2ZmY2M2NCIvPjwvc3ZnPg==","../../icons/mode1.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIHNjYWxlKC42OCkiPjxwYXRoIGZpbGw9IiM3ZWEyYmIiIGQ9Ik0xMiAzNmExMCAxMCAwIDAgMS0yLTIwIDEzIDEzIDAgMCAxIDI1LTEgMTAuNSAxMC41IDAgMCAxIDEgMjFaIi8+PHBhdGggZmlsbD0iI2NmZGZlYiIgZD0iTTEyIDMzYTggOCAwIDEgMSAuMS0xNiAxMS41IDExLjUgMCAwIDEgMjIuNS40QTguMSA4LjEgMCAxIDEgMzYgMzNaIi8+PHBhdGggZmlsbD0iI2U4ZjJmYiIgZD0iTTExIDI4YTUgNSAwIDAgMSAzLTkgMTAgMTAgMCAwIDEgMTktMWMtMTAgMC0xNCA3LTIyIDEwWiIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg3IDEwKSBzY2FsZSguODUpIj48cGF0aCBmaWxsPSIjN2VhMmJiIiBkPSJNMTIgMzZhMTAgMTAgMCAwIDEtMi0yMCAxMyAxMyAwIDAgMSAyNS0xIDEwLjUgMTAuNSAwIDAgMSAxIDIxWiIvPjxwYXRoIGZpbGw9IiNjZmRmZWIiIGQ9Ik0xMiAzM2E4IDggMCAxIDEgLjEtMTYgMTEuNSAxMS41IDAgMCAxIDIyLjUuNEE4LjEgOC4xIDAgMSAxIDM2IDMzWiIvPjxwYXRoIGZpbGw9IiNlOGYyZmIiIGQ9Ik0xMSAyOGE1IDUgMCAwIDEgMy05IDEwIDEwIDAgMCAxIDE5LTFjLTEwIDAtMTQgNy0yMiAxMFoiLz48L2c+PC9zdmc+","../../icons/mode2.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIC01KSI+PHBhdGggZmlsbD0iIzdlYTJiYiIgZD0iTTEyIDM2YTEwIDEwIDAgMCAxLTItMjAgMTMgMTMgMCAwIDEgMjUtMSAxMC41IDEwLjUgMCAwIDEgMSAyMVoiLz48cGF0aCBmaWxsPSIjY2ZkZmViIiBkPSJNMTIgMzNhOCA4IDAgMSAxIC4xLTE2IDExLjUgMTEuNSAwIDAgMSAyMi41LjRBOC4xIDguMSAwIDEgMSAzNiAzM1oiLz48cGF0aCBmaWxsPSIjZThmMmZiIiBkPSJNMTEgMjhhNSA1IDAgMCAxIDMtOSAxMCAxMCAwIDAgMSAxOS0xYy0xMCAwLTE0IDctMjIgMTBaIi8+PC9nPjxwYXRoIHN0cm9rZT0iIzQzOTRjYiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2Utd2lkdGg9IjQiIGQ9Ik0xNCAzNUwxMSA0MSBNMjYgMzRMMjEgNDUgTTM2IDM1TDMzIDQxIi8+PC9zdmc+","../../icons/mode3.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIC01KSI+PHBhdGggZmlsbD0iIzdlYTJiYiIgZD0iTTEyIDM2YTEwIDEwIDAgMCAxLTItMjAgMTMgMTMgMCAwIDEgMjUtMSAxMC41IDEwLjUgMCAwIDEgMSAyMVoiLz48cGF0aCBmaWxsPSIjY2ZkZmViIiBkPSJNMTIgMzNhOCA4IDAgMSAxIC4xLTE2IDExLjUgMTEuNSAwIDAgMSAyMi41LjRBOC4xIDguMSAwIDEgMSAzNiAzM1oiLz48cGF0aCBmaWxsPSIjZThmMmZiIiBkPSJNMTEgMjhhNSA1IDAgMCAxIDMtOSAxMCAxMCAwIDAgMSAxOS0xYy0xMCAwLTE0IDctMjIgMTBaIi8+PC9nPjxnIGZpbGw9IiM3MWI4ZGYiPjxjaXJjbGUgY3g9IjEyIiBjeT0iMzciIHI9IjMiLz48Y2lyY2xlIGN4PSIyMyIgY3k9IjQzIiByPSIzIi8+PGNpcmNsZSBjeD0iMzUiIGN5PSIzNyIgcj0iMyIvPjwvZz48L3N2Zz4=","../../icons/mode4.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIC01KSI+PHBhdGggZmlsbD0iIzdlYTJiYiIgZD0iTTEyIDM2YTEwIDEwIDAgMCAxLTItMjAgMTMgMTMgMCAwIDEgMjUtMSAxMC41IDEwLjUgMCAwIDEgMSAyMVoiLz48cGF0aCBmaWxsPSIjY2ZkZmViIiBkPSJNMTIgMzNhOCA4IDAgMSAxIC4xLTE2IDExLjUgMTEuNSAwIDAgMSAyMi41LjRBOC4xIDguMSAwIDEgMSAzNiAzM1oiLz48cGF0aCBmaWxsPSIjZThmMmZiIiBkPSJNMTEgMjhhNSA1IDAgMCAxIDMtOSAxMCAxMCAwIDAgMSAxOS0xYy0xMCAwLTE0IDctMjIgMTBaIi8+PC9nPjxwYXRoIHN0cm9rZT0iIzc4OWJhOSIgc3Ryb2tlLXdpZHRoPSIzLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgZD0iTTcgMzZIMzAgTTE5IDQzSDQxIi8+PC9zdmc+","../../icons/mode5.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIC01KSI+PHBhdGggZmlsbD0iIzdlYTJiYiIgZD0iTTEyIDM2YTEwIDEwIDAgMCAxLTItMjAgMTMgMTMgMCAwIDEgMjUtMSAxMC41IDEwLjUgMCAwIDEgMSAyMVoiLz48cGF0aCBmaWxsPSIjY2ZkZmViIiBkPSJNMTIgMzNhOCA4IDAgMSAxIC4xLTE2IDExLjUgMTEuNSAwIDAgMSAyMi41LjRBOC4xIDguMSAwIDEgMSAzNiAzM1oiLz48cGF0aCBmaWxsPSIjZThmMmZiIiBkPSJNMTEgMjhhNSA1IDAgMCAxIDMtOSAxMCAxMCAwIDAgMSAxOS0xYy0xMCAwLTE0IDctMjIgMTBaIi8+PC9nPjxwYXRoIGZpbGw9IiNmZmI2MzciIGQ9Ik0yNCAyMEgzNEwyNiAzMUgzNEwxNSA0NyAyMSAzNEgxNFoiLz48L3N2Zz4=","../../icons/mode6.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48cGF0aCBkPSJNOCAzMWExNiAxNiAwIDAgMSAzMiAwWiIgZmlsbD0iI2ZmOWM1NSIvPjxwYXRoIGQ9Ik00IDM0SDQ0TTEyIDQwSDM2IiBzdHJva2U9IiM4Y2FhYmMiIHN0cm9rZS13aWR0aD0iMy42IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=","../../icons/mode7.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48cGF0aCBkPSJNMzQgMzNBMTggMTggMCAwIDEgMTcgNUExOSAxOSAwIDEgMCA0MyAzMVoiIGZpbGw9IiNmZmRjODYiLz48cGF0aCBmaWxsPSIjZmZiZjU5IiBkPSJNMzUgM0wzNyAxMCA0NCAxMiAzNyAxNCAzNSAyMSAzMyAxNCAyNiAxMiAzMyAxMFoiLz48L3N2Zz4=","../../icons/moon.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48cGF0aCBkPSJNMzQgMzNBMTggMTggMCAwIDEgMTcgNUExOSAxOSAwIDEgMCA0MyAzMVoiIGZpbGw9IiNmZmRjODYiLz48cGF0aCBmaWxsPSIjZmZiZjU5IiBkPSJNMzUgM0wzNyAxMCA0NCAxMiAzNyAxNCAzNSAyMSAzMyAxNCAyNiAxMiAzMyAxMFoiLz48L3N2Zz4=","../../icons/mooncloud.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIHNjYWxlKC42OCkiPjxwYXRoIGQ9Ik0zNCAzM0ExOCAxOCAwIDAgMSAxNyA1QTE5IDE5IDAgMSAwIDQzIDMxWiIgZmlsbD0iI2ZmZGM4NiIvPjxwYXRoIGZpbGw9IiNmZmJmNTkiIGQ9Ik0zNSAzTDM3IDEwIDQ0IDEyIDM3IDE0IDM1IDIxIDMzIDE0IDI2IDEyIDMzIDEwWiIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg3IDEwKSBzY2FsZSguODUpIj48cGF0aCBmaWxsPSIjN2VhMmJiIiBkPSJNMTIgMzZhMTAgMTAgMCAwIDEtMi0yMCAxMyAxMyAwIDAgMSAyNS0xIDEwLjUgMTAuNSAwIDAgMSAxIDIxWiIvPjxwYXRoIGZpbGw9IiNjZmRmZWIiIGQ9Ik0xMiAzM2E4IDggMCAxIDEgLjEtMTYgMTEuNSAxMS41IDAgMCAxIDIyLjUuNEE4LjEgOC4xIDAgMSAxIDM2IDMzWiIvPjxwYXRoIGZpbGw9IiNlOGYyZmIiIGQ9Ik0xMSAyOGE1IDUgMCAwIDEgMy05IDEwIDEwIDAgMCAxIDE5LTFjLTEwIDAtMTQgNy0yMiAxMFoiLz48L2c+PC9zdmc+","../../icons/overcast.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48cGF0aCBmaWxsPSIjN2VhMmJiIiBkPSJNMTIgMzZhMTAgMTAgMCAwIDEtMi0yMCAxMyAxMyAwIDAgMSAyNS0xIDEwLjUgMTAuNSAwIDAgMSAxIDIxWiIvPjxwYXRoIGZpbGw9IiNjZmRmZWIiIGQ9Ik0xMiAzM2E4IDggMCAxIDEgLjEtMTYgMTEuNSAxMS41IDAgMCAxIDIyLjUuNEE4LjEgOC4xIDAgMSAxIDM2IDMzWiIvPjxwYXRoIGZpbGw9IiNlOGYyZmIiIGQ9Ik0xMSAyOGE1IDUgMCAwIDEgMy05IDEwIDEwIDAgMCAxIDE5LTFjLTEwIDAtMTQgNy0yMiAxMFoiLz48L3N2Zz4=","../../icons/partly.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIHNjYWxlKC42OCkiPjxnIHN0cm9rZT0iI2Y3YWQ0MyIgc3Ryb2tlLXdpZHRoPSIyLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTI0IDVWMSBNMjQgNDdWNDMgTTUgMjRIMSBNNDMgMjRINDcgTTggOEwxMSAxMSBNMzcgMzdMNDAgNDAgTTggNDBMMTEgMzcgTTM3IDExTDQwIDgiLz48L2c+PGNpcmNsZSBjeD0iMjQiIGN5PSIyNCIgcj0iMTQiIGZpbGw9IiNmZmJmNTEiLz48Y2lyY2xlIGN4PSIyMyIgY3k9IjIyIiByPSIxMS4zIiBmaWxsPSIjZmZjYzY0Ii8+PC9nPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDcgMTApIHNjYWxlKC44NSkiPjxwYXRoIGZpbGw9IiM3ZWEyYmIiIGQ9Ik0xMiAzNmExMCAxMCAwIDAgMS0yLTIwIDEzIDEzIDAgMCAxIDI1LTEgMTAuNSAxMC41IDAgMCAxIDEgMjFaIi8+PHBhdGggZmlsbD0iI2NmZGZlYiIgZD0iTTEyIDMzYTggOCAwIDEgMSAuMS0xNiAxMS41IDExLjUgMCAwIDEgMjIuNS40QTguMSA4LjEgMCAxIDEgMzYgMzNaIi8+PHBhdGggZmlsbD0iI2U4ZjJmYiIgZD0iTTExIDI4YTUgNSAwIDAgMSAzLTkgMTAgMTAgMCAwIDEgMTktMWMtMTAgMC0xNCA3LTIyIDEwWiIvPjwvZz48L3N2Zz4=","../../icons/pause.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48ZyBzdHJva2U9IiMxODM5NGYiIHN0cm9rZS13aWR0aD0iMS45IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik04LjUgNS41VjE4LjVNMTUuNSA1LjVWMTguNSIvPjwvZz48L3N2Zz4=","../../icons/play.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48ZyBzdHJva2U9IiMxODM5NGYiIHN0cm9rZS13aWR0aD0iMS45IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik03IDRMMjAgMTJMNyAyMFoiLz48L2c+PC9zdmc+","../../icons/rain.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIC01KSI+PHBhdGggZmlsbD0iIzdlYTJiYiIgZD0iTTEyIDM2YTEwIDEwIDAgMCAxLTItMjAgMTMgMTMgMCAwIDEgMjUtMSAxMC41IDEwLjUgMCAwIDEgMSAyMVoiLz48cGF0aCBmaWxsPSIjY2ZkZmViIiBkPSJNMTIgMzNhOCA4IDAgMSAxIC4xLTE2IDExLjUgMTEuNSAwIDAgMSAyMi41LjRBOC4xIDguMSAwIDEgMSAzNiAzM1oiLz48cGF0aCBmaWxsPSIjZThmMmZiIiBkPSJNMTEgMjhhNSA1IDAgMCAxIDMtOSAxMCAxMCAwIDAgMSAxOS0xYy0xMCAwLTE0IDctMjIgMTBaIi8+PC9nPjxwYXRoIHN0cm9rZT0iIzQzOTRjYiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2Utd2lkdGg9IjQiIGQ9Ik0xNCAzNUwxMSA0MSBNMjYgMzRMMjEgNDUgTTM2IDM1TDMzIDQxIi8+PC9zdmc+","../../icons/reset.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48ZyBzdHJva2U9IiMxODM5NGYiIHN0cm9rZS13aWR0aD0iMS45IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0zIDEwQTkgOSAwIDEgMSA0LjggMTdNMyA0VjEwSDkiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxLjYiLz48L2c+PC9zdmc+","../../icons/search.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48ZyBzdHJva2U9IiMxODM5NGYiIHN0cm9rZS13aWR0aD0iMS45IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxjaXJjbGUgY3g9IjEwLjIiIGN5PSIxMC4yIiByPSI2LjgiLz48cGF0aCBkPSJNMTUuMiAxNS4yTDIxIDIxIi8+PC9nPjwvc3ZnPg==","../../icons/snow.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIC01KSI+PHBhdGggZmlsbD0iIzdlYTJiYiIgZD0iTTEyIDM2YTEwIDEwIDAgMCAxLTItMjAgMTMgMTMgMCAwIDEgMjUtMSAxMC41IDEwLjUgMCAwIDEgMSAyMVoiLz48cGF0aCBmaWxsPSIjY2ZkZmViIiBkPSJNMTIgMzNhOCA4IDAgMSAxIC4xLTE2IDExLjUgMTEuNSAwIDAgMSAyMi41LjRBOC4xIDguMSAwIDEgMSAzNiAzM1oiLz48cGF0aCBmaWxsPSIjZThmMmZiIiBkPSJNMTEgMjhhNSA1IDAgMCAxIDMtOSAxMCAxMCAwIDAgMSAxOS0xYy0xMCAwLTE0IDctMjIgMTBaIi8+PC9nPjxnIGZpbGw9IiM3MWI4ZGYiPjxjaXJjbGUgY3g9IjEyIiBjeT0iMzciIHI9IjMiLz48Y2lyY2xlIGN4PSIyMyIgY3k9IjQzIiByPSIzIi8+PGNpcmNsZSBjeD0iMzUiIGN5PSIzNyIgcj0iMyIvPjwvZz48L3N2Zz4=","../../icons/storm.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIC01KSI+PHBhdGggZmlsbD0iIzdlYTJiYiIgZD0iTTEyIDM2YTEwIDEwIDAgMCAxLTItMjAgMTMgMTMgMCAwIDEgMjUtMSAxMC41IDEwLjUgMCAwIDEgMSAyMVoiLz48cGF0aCBmaWxsPSIjY2ZkZmViIiBkPSJNMTIgMzNhOCA4IDAgMSAxIC4xLTE2IDExLjUgMTEuNSAwIDAgMSAyMi41LjRBOC4xIDguMSAwIDEgMSAzNiAzM1oiLz48cGF0aCBmaWxsPSIjZThmMmZiIiBkPSJNMTEgMjhhNSA1IDAgMCAxIDMtOSAxMCAxMCAwIDAgMSAxOS0xYy0xMCAwLTE0IDctMjIgMTBaIi8+PC9nPjxwYXRoIGZpbGw9IiNmZmI2MzciIGQ9Ik0yNCAyMEgzNEwyNiAzMUgzNEwxNSA0NyAyMSAzNEgxNFoiLz48L3N2Zz4=","../../icons/sunset.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48cGF0aCBkPSJNOCAzMWExNiAxNiAwIDAgMSAzMiAwWiIgZmlsbD0iI2ZmOWM1NSIvPjxwYXRoIGQ9Ik00IDM0SDQ0TTEyIDQwSDM2IiBzdHJva2U9IiM4Y2FhYmMiIHN0cm9rZS13aWR0aD0iMy42IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=","../../icons/unknown.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48Y2lyY2xlIGN4PSIyNCIgY3k9IjI0IiByPSIxMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOGJhN2I3IiBzdHJva2Utd2lkdGg9IjMiLz48L3N2Zz4="};
 function require(path){const name=path.split("/").pop();if(!cache[name]){const component={exports:{}};cache[name]=component;M[name](component,require)} return cache[name].exports}
+M["availability"]=function(module,require){const weather=require('./weather')
+const labels={loading:'更新中',live:'已更新',cache:'缓存',empty:'无预警',unavailable:'暂不可用',unsupported:'未接入',demo:'演示数据'}
+
+function entry(status,providerId,receivedAt=null,dataAt=null,localTime='',credits=''){
+  return {status,label:labels[status],provider:status==='demo'||!providerId?'':weather.providerName(providerId),
+    receivedAt,dataAt,localTime:localTime?localTime.slice(11,16):'',credits}
+}
+
+function forecast(status,providerId,record){
+  const point=record?.points?.[0]
+  const meta=[providerId,record?.time,record?.dataAt,point?.time,point?.attributions]
+  const missing=status==='loading'?'loading':'unavailable'
+  return {
+    current:entry(point?status:missing,...meta),
+    hourly:entry(record?.points?.length>1?status:missing,...meta),
+    daily:entry(record?.daily?.length?status:missing,...meta)
+  }
+}
+
+function airFresh(air,now=Date.now()){
+  const limit=60*60*1000
+  return air&&Number.isFinite(air.receivedAt)&&now>=air.receivedAt&&now-air.receivedAt<limit&&
+    (!Number.isFinite(air.dataAt)||now-air.dataAt<limit&&air.dataAt-now<=15*60000)
+}
+
+module.exports={entry,forecast,airFresh}
+
+}
 M["china"]=function(module,require){// 手工维护的城市天气参考点（约至 0.01°），不是行政区边界或导航坐标。
 // 采用可读格式：名称/分音节拼音/纬度/经度。与精选取景点重名时保留后者的视角。
 const rows=`
@@ -250,11 +282,12 @@ function center(r){
 }
 const round=(v,a,b)=>Math.max(a,Math.min(b,v))
 const central=['sail','dome','wheel','arch','pier','gate','pearl','eiffel','tokyo','tower','canton','pagoda','palace','clock','empire','fin','bay','spire','harbor']
+function hasLandmark(city){return central.includes(city.style)}
 function model(city,tiles){
   const rand=seed(city.name+'|'+city.lat+','+city.lon)
   const m={fills:[],roads:[],objects:[],river:[],city,real:!!tiles}
   const kind=city.style
-  const landmark=central.includes(kind)
+  const landmark=hasLandmark(city)
   const reserve=(x,y,a)=>landmark&&Math.hypot(x,y)<(['sail','arch','wheel'].includes(kind)?14:kind==='dome'||kind==='gate'?10:kind==='palace'?14:kind==='bay'?12:kind==='eiffel'?11:7)+a
   function building(ring,z,isGlass,extra={}){
     const [x,y]=center(ring)
@@ -347,7 +380,7 @@ function model(city,tiles){
   if(landmark)m.objects.push({x:0,y:0,z:50,mark:kind})
   return m
 }
-module.exports={model,rect,center,round}
+module.exports={model,rect,center,round,hasLandmark}
 
 }
 M["landmark"]=function(module,require){// Original low-poly interpretations, not surveyed geometry or copied landmark meshes.
@@ -590,7 +623,7 @@ module.exports=function landmark(d,o){
 }
 M["network"]=function(module,require){const conf=require('./config')
 const tiles=require('./tiles')
-const {decode,query,parseAir,parseAlerts,PROVIDERS}=require('./weather')
+const {decode,query,parseAir,parseAlerts,localStamp,PROVIDERS}=require('./weather')
 // 国内网关路径推导：domesticAir / domesticAlerts 未单独配置时，按 domesticForecast 同前缀推导。
 function sibling(url,suffix){
   if(!url)return ''
@@ -635,32 +668,33 @@ function create(){
     if(!result||result.error||typeof result!=='object')throw Error('bad geocode')
     return result.results||[]
   }
-  // 网关返回 QWeather 适配后的统一结构；兼容把原始 QWeather 响应直接经网关透传的情况。
+  // 国内网关先把和风响应适配为统一结构。
   async function forecast(p){
     const ep=endpoints(),cn=!!(p.domestic&&ep.cnForecast)
     const data=await request(cn?ep.cnForecast:ep.forecast,cn?{latitude:p.lat,longitude:p.lon}:query(p),'weather')
     if(cn&&data&&data.providerId!==PROVIDERS.qweather&&data.provider!=='QWeather')throw Error('Unexpected weather provider')
     if(cn&&data&&data.providerId===PROVIDERS.qweather&&!data.current)throw Error('天气数据格式不完整')
     const points=decode(data)
-    if(Number.isFinite(data.utc_offset_seconds)){
-      const now=Date.parse(points[0].time+'Z')-data.utc_offset_seconds*1000
-      if(!Number.isFinite(now)||Date.now()-now>2*3600*1000||now-Date.now()>45*60000)throw Error('stale weather')
-    }
+    const dataAt=localStamp(points[0].time,data.utc_offset_seconds)
+    if(Number.isFinite(data.utc_offset_seconds)&&(dataAt===null||Date.now()-dataAt>=conf.stale||dataAt-Date.now()>45*60000))throw Error('stale weather')
+    points.dataAt=dataAt
     return points
   }
   // 空气质量：独立降级，失败不影响主天气。
   async function air(p){
     const ep=endpoints(),cn=!!(p.domestic&&ep.cnAir)
     const data=await request(cn?ep.cnAir:ep.air,cn?{latitude:p.lat,longitude:p.lon}:{latitude:p.lat,longitude:p.lon,current:'us_aqi,pm2_5',timezone:'auto'},'air')
-    return parseAir(data)
+    const air=parseAir(data)
+    if(air&&air.providerId!==(cn?PROVIDERS.qweather:PROVIDERS.openMeteo))throw Error('Unexpected air provider')
+    return air
   }
   // 预警：仅国内网关提供（Open-Meteo 无预警数据）；未配置国内网关直接返回 []。
   async function alerts(p){
     const ep=endpoints()
-    if(!(p.domestic&&ep.cnAlerts&&conf.domesticForecast))return []
+    if(!(p.domestic&&ep.cnAlerts&&conf.domesticForecast))return null
     const data=await request(ep.cnAlerts,{latitude:p.lat,longitude:p.lon},'alerts')
-    if(data&&data.providerId&&data.providerId!==PROVIDERS.qweather)throw Error('Unexpected alert provider')
-    return parseAlerts(data)
+    if(!data||!Array.isArray(data.alerts)||data.providerId&&data.providerId!==PROVIDERS.qweather)throw Error('Invalid alerts response')
+    return {items:parseAlerts(data),credits:Array.isArray(data.attributions)?data.attributions.join('\n'):''}
   }
   async function city(p){
     const plan=tiles.plan(p)
@@ -742,7 +776,7 @@ function merge(query,results) {
  for(const r of (Array.isArray(results)?results:[])){
   if(!r||r.id==null||!r.name||r.feature_code&&!/^PPL|^PCL/.test(r.feature_code))continue
   const region=r.admin1&&r.admin1!==r.name?r.admin1:''
-  const p={id:'geo'+r.id,name:r.name,country:r.country||r.country_code||'',lat:r.latitude,lon:r.longitude,
+  const p={id:'geo'+r.id,name:r.name,country:r.country||r.country_code||'',countryCode:r.country_code||'',lat:r.latitude,lon:r.longitude,
     spot:region,en:'',style:'local',domestic:['CN','HK','MO','TW'].includes(r.country_code)||r.country==='中国'}
   if(!valid(p))continue
   if(list.some(a=>a.id===p.id||Math.abs(a.lat-p.lat)<.16&&Math.abs(a.lon-p.lon)<.16&&[a.name,a.en].some(t=>normalize(t)===normalize(p.name).replace(/市$/,''))))continue
@@ -1345,11 +1379,49 @@ function create(places,api){
 module.exports={localFirst,exactHit,shouldOnline,create}
 
 }
+M["share"]=function(module,require){const {curated,valid}=require('./places')
+const {modes}=require('./weather')
+
+function read(query={}){
+  const get=k=>{
+    const value=typeof query?.[k]==='string'?query[k]:''
+    try{return decodeURIComponent(value)}catch{return value}
+  }
+  const id=get('city')
+  let place=curated.find(p=>p.id===id)
+  if(!place&&/^geo\d{1,16}$/.test(id)){
+    const name=get('name').trim().slice(0,65),country=get('country').slice(0,50),cc=get('cc')
+    const lat=get('lat'),lon=get('lon')
+    if(lat.trim()&&lon.trim()){
+      const candidate={id,name,country,countryCode:cc,lat:Number(lat),lon:Number(lon),style:'local',
+        domestic:['CN','HK','MO','TW'].includes(cc)}
+      if(valid(candidate))place=candidate
+    }
+  }
+  const time=get('time'),mode=get('mode')
+  return {place,time:place&&/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(time)?time:'',
+    mode:place&&/^\d$/.test(mode)&&Number(mode)<modes.length?Number(mode):null}
+}
+
+function write(place,point,active,demo,mode,cached){
+  if(!place)return {title:'晴屿 · 微缩城市天气',query:''}
+  const kind=demo?'演示':active?(cached?'缓存预报':'逐时预报'):cached?'缓存天气':point?'当前天气':'城市天气'
+  const title=place.name+' · '+kind+(point?' '+point.clock+' '+point.temp+'° '+point.label:'')+' | 晴屿'
+  const args={city:place.id}
+  if(/^geo\d{1,16}$/.test(place.id))Object.assign(args,{name:place.name,lat:place.lat,lon:place.lon,country:place.country||'',cc:place.countryCode||''})
+  if((active||demo)&&point)args.time=point.time
+  if(demo)args.mode=mode
+  return {title,query:Object.entries(args).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&')}
+}
+
+module.exports={read,write}
+
+}
 M["store"]=function(module,require){// 存储纯逻辑：最近地点、收藏、天气/空气/预警缓存。显式注入 get/set，便于离线测试。
-// 缓存规则：命中后刷新时间戳并按 LRU 重排；2 小时内失败可回退标记为“上次缓存”，过期即丢弃。
-const RECENT='city-weather/recent/v1', FAVORITES='city-weather/favorites/v1', CACHE='city-weather/weather/v1'
+// v1 曾在读取时覆盖获取时间，无法可靠迁移其天气缓存。收藏和历史键不变。
+const RECENT='city-weather/recent/v1', FAVORITES='city-weather/favorites/v1', CACHE='city-weather/weather/v2'
 const RECENT_MAX=6, CACHE_MAX=8, FAVORITES_MAX=12
-const STALE=2*60*60*1000
+const STALE=require('./config').stale
 function read(store,key){try{const v=store.get(key);return v==null?null:v}catch(e){return null}}
 function write(store,key,v){try{store.set(key,v);return true}catch(e){return false}}
 function validPlace(p){
@@ -1384,7 +1456,7 @@ function toggleFavorite(store,p,lookup){
 }
 function isFavorite(store,p){return loadFavorites(store).some(r=>r.id===p.id)}
 // ---- 天气缓存 ----
-// 记录结构：{id,lat,lon,providerId,time,points,daily,air,alerts}
+// time 是成功获取时间，dataAt 是供应商数据时间。数组顺序表示最近访问。
 function pointsValid(points,weather){
   return Array.isArray(points)&&points.length>0&&points.every(q=>q&&typeof q.label==='string'&&typeof q.day==='boolean'&&q.sky===weather.type(q.code))
 }
@@ -1399,32 +1471,28 @@ function cacheHit(rec,p,providerId,weather,now=Date.now()){
   if(!rec)return null
   if((rec.providerId||'open-meteo')!==providerId)return null
   if(!pointsValid(rec.points,weather))return null
-  if(!Array.isArray(rec.daily)||!rec.daily.length)return null
   const age=now-rec.time
   if(!Number.isFinite(age)||age<0||age>=STALE)return null
+  if(Number.isFinite(rec.dataAt)&&now-rec.dataAt>=STALE)return null
   return rec
 }
-// 命中后：更新记录时间戳并按 LRU 提至最前（缓存刷新时用新数据；只读命中用 touchHit）。
-function touchHit(store,p,rec,weather,now=Date.now()){
-  const list=(Array.isArray(read(store,CACHE))?read(store,CACHE):[]).filter(r=>r&&r.id!==p.id)
-  const next=[Object.assign({},rec,{id:p.id,lat:p.lat,lon:p.lon,time:now}),...list].slice(0,CACHE_MAX)
-  write(store,CACHE,next)
-  return next
+function touchHit(store,p,rec){
+  const {list}=cacheRecord(store,p)
+  write(store,CACHE,touch(list.filter(Boolean),rec,CACHE_MAX))
 }
-function storeCache(store,p,payload,providerId,now=Date.now(),weather=require('./weather')){
-  const list=(Array.isArray(read(store,CACHE))?read(store,CACHE):[]).filter(r=>r&&r.id!==p.id)
-  const rec={id:p.id,lat:p.lat,lon:p.lon,providerId,time:now,
-    points:payload.points,daily:payload.daily||[],air:payload.air||null,alerts:payload.alerts||[]}
-  const next=[rec,...list].slice(0,CACHE_MAX)
-  write(store,CACHE,next)
+function storeCache(store,p,payload,providerId,now=Date.now()){
+  const {list,rec:previous}=cacheRecord(store,p)
+  const rec={id:p.id,lat:p.lat,lon:p.lon,providerId,time:now,dataAt:payload.dataAt??null,
+    points:payload.points,daily:payload.daily||[],air:payload.air??(previous&&previous.providerId===providerId?previous.air:null)}
+  write(store,CACHE,touch(list.filter(Boolean),rec,CACHE_MAX))
   return rec
 }
 // 空气/预警晚到：只合并字段，不改变 time，避免影响天气新鲜度判断。
-function mergeExtras(store,p,patch){
-  const list=Array.isArray(read(store,CACHE))?read(store,CACHE):[]
+function mergeExtras(store,p,patch,providerId){
+  const {list}=cacheRecord(store,p)
   let changed=false
   const next=list.map(r=>{
-    if(!r||r.id!==p.id||r.lat!==p.lat||r.lon!==p.lon)return r
+    if(!r||r.id!==p.id||r.lat!==p.lat||r.lon!==p.lon||providerId&&r.providerId!==providerId)return r
     changed=true;return Object.assign({},r,patch)
   })
   if(changed)write(store,CACHE,next)
@@ -1677,6 +1745,7 @@ function type(code){
   return ['clear','partly','cloud','overcast'][code]
 }
 function round(n,suffix){return Number.isFinite(n)?Math.round(n)+(suffix||''):'—'}
+function probability(n){return Number.isFinite(n)&&n>=0&&n<=100?Math.round(n)+'%':''}
 const PROVIDERS={openMeteo:'open-meteo',qweather:'qweather'}
 function providerName(id){return id===PROVIDERS.qweather?'和风天气':'Open-Meteo'}
 function providerIdOf(data){
@@ -1697,6 +1766,7 @@ function parsePoint(r) {
     wind:round(r.wind_speed_10m),windLabel:windDirection(r.wind_direction_10m),
     direction:r.wind_direction_10m||0,humidity:round(r.relative_humidity_2m,'%'),
     precipitation:Number.isFinite(r.precipitation)?Number(r.precipitation.toFixed(1)):null,
+    rain:probability(r.precipitation_probability),
     speed:r.wind_speed_10m||0,twilight:day&&(hr===6||hr===17||hr===18),
     sunrise:'',sunset:'',uv:''
   }
@@ -1709,20 +1779,18 @@ function isDayport(p,rise,set){
   return !(p.time<rise||p.time>=set)
 }
 const WEEK=['周日','周一','周二','周三','周四','周五','周六']
-function dayLabel(time,n){
-  if(n===0)return '今天'
-  if(n===1)return '明天'
-  const d=new Date(time+'T12:00:00')
-  return Number.isNaN(d.getTime())?'':WEEK[d.getDay()]
+function dayLabel(time,base){
+  const d=new Date(time+'T00:00:00Z'),diff=(d-Date.parse(base+'T00:00:00Z'))/86400000
+  return diff===0?'今天':diff===1?'明天':WEEK[d.getUTCDay()]||''
 }
 // 多日预报：Open-Meteo 为 parallel arrays；QWeather 适配层为 daily.rows。
-function buildDays(daily){
+function buildDays(daily,base){
   const times=Array.isArray(daily.time)?daily.time:[]
   const rows=Array.isArray(daily.rows)?daily.rows:null
   const out=[]
   for(let n=0;n<Math.min(times.length,7);n++){
     const time=String(times[n]||'')
-    if(!/^\d{4}-\d\d-\d\d/.test(time))continue
+    if(!/^\d{4}-\d\d-\d\d$/.test(time)||!Number.isFinite(Date.parse(time)))continue
     const src=rows&&rows[n]?rows[n]:null
     const max=src?src.max:(daily.temperature_2m_max||[])[n]
     const min=src?src.min:(daily.temperature_2m_min||[])[n]
@@ -1734,9 +1802,9 @@ function buildDays(daily){
     const label=(src&&src.label)||(code==null?'天气未知':labels[code]||'天气未知')
     const rain=src?src.rain:(daily.precipitation_probability_max||[])[n]
     const uv=src?src.uv:(daily.uv_index_max||[])[n]
-    out.push({date:dayText(time),day:dayLabel(time,out.length),max:round(max),min:round(min),sky,
+    out.push({date:dayText(time),day:dayLabel(time,base||times[0]),max:round(max),min:round(min),sky,
       code:Number.isInteger(code)?code:-1,label,icon:sky,
-      rain:Number.isFinite(rain)?Math.round(rain)+'%':'',uv:Number.isFinite(uv)?Math.round(uv):'',
+      rain:probability(rain),rainPeriod:(src&&src.rainPeriod)||'',uv:Number.isFinite(uv)?Math.round(uv):'',
       sunrise:hourText(rise),sunset:hourText(set)})
   }
   return out
@@ -1755,7 +1823,7 @@ function decode(data) {
   if(Array.isArray(hourly.time))hourly.time.forEach((t,i)=>{
     if(points.length>=13 || !t || t<=now.time)return
     const obj={}
-    fields.split(',').forEach(k=>{obj[k]=hourly[k]&&hourly[k][i]})
+    hourlyFields.split(',').forEach(k=>{obj[k]=hourly[k]&&hourly[k][i]})
     obj.time=t;obj.originalLabel=hourly.originalLabel&&hourly.originalLabel[i]
     const p=parsePoint(obj)
     if(p){
@@ -1778,12 +1846,21 @@ function decode(data) {
       p.twilight=p.day&&isDayport(p,rise,set)&&Math.min(Math.abs(mins(p.time)-mins(rise)),Math.abs(mins(p.time)-mins(set)))<48
     }
   })
-  points.daily=buildDays(Object.assign({},days,{rows:rows||undefined}))
+  points.daily=buildDays(days,now.time.slice(0,10))
   points.providerId=providerId
   return points
 }
 const fields='temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m'
-function query(p){return {latitude:p.lat,longitude:p.lon,timezone:'auto',forecast_days:5,current:fields,hourly:fields,daily:'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,uv_index_max',wind_speed_unit:'kmh',temperature_unit:'celsius',precipitation_unit:'mm'}}
+const hourlyFields=fields+',precipitation_probability'
+function query(p){return {latitude:p.lat,longitude:p.lon,timezone:'auto',forecast_days:5,current:fields,hourly:hourlyFields,daily:'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,uv_index_max',wind_speed_unit:'kmh',temperature_unit:'celsius',precipitation_unit:'mm'}}
+function localStamp(value,offset){
+  const t=typeof value==='string'&&Number.isFinite(offset)?Date.parse(value+'Z')-offset*1000:NaN
+  return Number.isFinite(t)?t:null
+}
+function instant(value){
+  const t=typeof value==='string'&&/(?:Z|[+-]\d\d:\d\d)$/i.test(value)?Date.parse(value):NaN
+  return Number.isFinite(t)?t:null
+}
 // 空气质量：Open-Meteo 返回 current.us_aqi / pm2_5；QWeather 由 qweather.cjs 归一成 {aqi,label,tone,pm25,primary}。
 // us_aqi 分级（US EPA）。仅作显示，不作为健康建议。
 const AQI_LEVELS=[
@@ -1791,7 +1868,7 @@ const AQI_LEVELS=[
   {max:200,label:'中度污染',tone:'poor'},{max:300,label:'重度污染',tone:'bad'},{max:Infinity,label:'严重污染',tone:'hazard'}
 ]
 function aqiInfo(aqi){
-  if(!Number.isFinite(aqi))return null
+  if(!Number.isFinite(aqi)||aqi<0)return null
   const v=Math.round(aqi)
   const band=AQI_LEVELS.find(b=>v<=b.max)||AQI_LEVELS[AQI_LEVELS.length-1]
   return {aqi:v,label:band.label,tone:band.tone}
@@ -1807,15 +1884,26 @@ function parseAir(data){
   }
   const info=aqiInfo(raw)
   if(!info)return null
-  return {aqi:info.aqi,label:info.label,tone:info.tone,pm25:pm,primary,providerId:providerIdOf(data)}
+  return {aqi:info.aqi,label:info.label,tone:info.tone,pm25:pm,primary,providerId:providerIdOf(data),
+    dataAt:localStamp(data.current&&data.current.time,data.utc_offset_seconds),time:data.current&&data.current.time||'',
+    credits:Array.isArray(data.attributions)?data.attributions.join('\n'):''}
 }
 // 预警：QWeather v1 alerts 结构（Open-Meteo 无预警数据）。统一成有限字段；未知颜色归为蓝。
 const ALERT_COLORS=['red','orange','yellow','blue']
-function parseAlerts(data){
+function parseAlerts(data,now=Date.now()){
   if(!data||!Array.isArray(data.alerts))return []
+  const action=a=>String(a.messageType&&a.messageType.code||a.messageType||'').toLowerCase()
+  const superseded=new Set()
+  for(const a of data.alerts){
+    if(a&&['update','cancel'].includes(action(a))&&Array.isArray(a.messageType.supersedes)){
+      a.messageType.supersedes.forEach(id=>superseded.add(String(id)))
+    }
+  }
   const out=[]
   for(const a of data.alerts){
     if(!a||typeof a!=='object')continue
+    const expiresAt=instant(a.expireTime)
+    if(action(a)==='cancel'||superseded.has(String(a.id))||expiresAt!==null&&expiresAt<=now)continue
     const event=a.eventType&&a.eventType.name?String(a.eventType.name).slice(0,40):'气象预警'
     const raw=String(a.color&&a.color.code||'').toLowerCase()
     const color=ALERT_COLORS.includes(raw)?raw:(a.severity==='extreme'||a.severity==='severe'?'red':a.severity==='moderate'?'yellow':'blue')
@@ -1823,11 +1911,10 @@ function parseAlerts(data){
     out.push({id:String(a.id||event+':'+out.length),event,color,headline:headline||event,
       description:String(a.description||a.headline||'').slice(0,240),
       instruction:String(a.instruction||'').slice(0,240),
-      issuedAt:dayText(a.issuedTime||''),expireAt:dayText(a.expireTime||'')})
-    if(out.length>=4)break
+      issuedAt:instant(a.issuedTime),expiresAt})
   }
   const rank={red:4,orange:3,yellow:2,blue:1}
-  return out.sort((x,y)=>(rank[y.color]||0)-(rank[x.color]||0))
+  return out.sort((x,y)=>rank[y.color]-rank[x.color]||(y.issuedAt||0)-(x.issuedAt||0)).slice(0,4)
 }
 const modes=[
   {title:'晴天',code:0,temp:24,day:1}, {title:'多云',code:2,temp:19,day:1},
@@ -1844,7 +1931,8 @@ function demo(index) {
     const t=m.temp+Math.round(2*Math.sin(i/2.4))-(day?0:1)+(m.day?0:1)
     const p=parsePoint({time:'2026-01-'+(hour+i>23?'02':'01')+'T'+('0'+h).slice(-2)+(i?':00':':15'),
       weather_code:code,is_day:day?1:0,temperature_2m:t,apparent_temperature:t-2,wind_speed_10m:index===5?28:12,
-      wind_direction_10m:120,relative_humidity_2m:code>=45?87:54,precipitation:code>=51?2.4:0})
+      wind_direction_10m:120,relative_humidity_2m:code>=45?87:54,precipitation:code>=51?2.4:0,
+      precipitation_probability:i?(code>=51?80:code===3?25:0):null})
     p.title=i?p.clock.slice(0,2)+'时':'示例';p.range=(m.temp+3)+'° / '+(m.temp-5)+'°'
     p.providerId=PROVIDERS.openMeteo
     return p
@@ -1859,10 +1947,10 @@ function demo(index) {
   points.daily=daily;points.providerId=PROVIDERS.openMeteo;points.demo=true
   return points
 }
-module.exports={type,parsePoint,decode,query,modes,demo,windDirection,providerName,providerIdOf,PROVIDERS,aqiInfo,parseAir,parseAlerts,buildDays}
+module.exports={type,parsePoint,decode,query,modes,demo,windDirection,providerName,providerIdOf,PROVIDERS,aqiInfo,parseAir,parseAlerts,buildDays,localStamp}
 
 }
-const tree=d=>[H("view",{"class":"world "+(d.dark?'dark':''),"style":"background:"+(d.style)+";color:"+(d.ink)+";padding-top:"+(d.pad)+"px"},[((d.oldGradient)?H("view",{"class":"outgoing fade-"+(d.fadeKey),"style":"background:"+(d.oldGradient)},[]):null),H("view",{"class":"navigation","style":"height:"+(d.header)+"px;padding-right:"+(d.cap)+"px"},[H("view",{"class":"city","bindtap":"openSearch","role":"button","aria-label":"搜索城市"},[H("image",{"class":"nav-icon","src":"../../icons/search.svg"},[]),H("text",{"class":"city-text"},[T((d.city.name))]),H("view",{"class":"chevron"},[])]),H("view",{"class":"fav "+(d.isFavorite?'on':''),"bindtap":"toggleFavorite","role":"button","aria-label":"收藏城市"},[T((d.isFavorite?'★':'☆'))])]),H("view",{"class":"location"},[H("text",{},[T((d.city.province?d.city.province:d.city.country))]),((d.city.spot)?H("text",{},[T(" · "+(d.city.spot))]):null)]),H("view",{"class":"readout"},[H("view",{"class":"temperature"},[T((d.point?d.point.temp:'–')),H("text",{"class":"degree"},[T("°")])]),H("view",{"class":"summary","bindtap":"refresh"},[H("text",{"class":"condition"},[T((d.point?d.point.label:d.source))]),H("text",{"class":"range"},[T((d.point?d.point.range:d.notice?'点击重试':'请稍候'))])]),H("view",{"class":"source","bindtap":"refresh"},[H("view",{"class":"micro "+(d.demo?'sim':'')},[H("view",{"class":"beacon"},[]),T((d.demo?'天气演示':d.active?'逐时预报':d.source))]),H("text",{"class":"date"},[T((d.point?(d.demo?'模拟':d.point.date):'')+" "+(d.point?d.point.clock:''))])])]),H("view",{"class":"stage"},[H("canvas",{"type":"2d","id":"scene","class":"scene "+(d.searching||d.showModes||d.info?'covering':''),"bindtouchstart":"touchStart","catchtouchmove":"touchMove","bindtouchend":"touchEnd","bindtouchcancel":"touchEnd","aria-label":"微缩城市，拖动旋转，双指缩放"},[]),((d.canvasError)?H("view",{"class":"canvas-error","bindtap":"prepareCanvas"},[T("画布暂不可用，点击重试")]):null)]),H("view",{"class":"toolbar"},[H("view",{"class":"flat-control","bindtap":"openModes"},[H("image",{"class":"small-icon","src":"../../icons/effects.svg"},[]),T("天气演示")]),H("view",{"class":"map-tag","bindtap":"showInfo"},[H("view",{"class":"mini-diamond"},[]),T((d.mapLabel))]),H("view",{"class":"actions"},[H("view",{"class":"icon-button","bindtap":"toggleMotion","aria-label":"切换动画"},[H("image",{"class":"small-icon","src":"../../icons/"+(d.paused?'play':'pause')+".svg"},[])]),H("view",{"class":"icon-button","bindtap":"resetView","aria-label":"视角归位"},[H("image",{"class":"small-icon","src":"../../icons/reset.svg"},[])])])]),H("view",{"class":"panel"},[((d.notice)?H("view",{"class":"warning"},[H("text",{},[T((d.notice)+" · "+(d.point?'当前为缓存':'未显示虚拟天气'))]),H("view",{"class":"retry","bindtap":"refresh"},[T("重试")])]):null),((d.alerts.length)?H("view",{"class":"alerts"},[...(d.alerts).map((item,index)=>H("view",{"class":"alert-item "+(item.color),"data-index":(index),"bindtap":"toggleAlert"},[H("view",{"class":"alert-head"},[H("text",{"class":"alert-tag"},[T("预警")]),H("text",{"class":"alert-title"},[T((item.headline))])]),((d.showAlert===index)?H("text",{"class":"alert-text"},[T((item.description))]):null)]))]):null),H("view",{"class":"panel-top"},[H("text",{"class":"section-title"},[T((d.demo?'模拟时段':'逐时天气'))]),((d.demo)?H("view",{"class":"link","bindtap":"refresh"},[T("返回当前天气 ↗")]):null),((d.demo)?null:H("view",{"class":"link","bindtap":"refresh"},[T("刷新天气 ↻")]))]),((d.points.length)?H("scroll-view",{"scroll-x":(true),"class":"hours","enhanced":(true),"show-scrollbar":(false)},[H("view",{"class":"hour-track"},[...(d.points).map((item,index)=>H("view",{"class":"hour "+(d.active===index?'selected':''),"data-index":(index),"bindtap":"chooseHour"},[H("text",{"class":"h-time"},[T((item.title))]),H("image",{"class":"w-icon","src":"../../icons/"+(item.icon)+".svg"},[]),H("text",{"class":"h-temp"},[T((item.temp)+"°")])]))])]):null),((d.points.length)?null:H("view",{"class":"empty"},[H("text",{},[T("拖动街区可旋转，双指可缩放")]),H("view",{"class":"try","bindtap":"openModes"},[T("试试晴天、雨夜或落雪 →")])])),((d.daily.length)?H("scroll-view",{"scroll-x":(true),"class":"days"},[H("view",{"class":"day-track"},[...(d.daily).map((item,index)=>H("view",{"class":"day"},[H("text",{"class":"d-name"},[T((item.day))]),H("image",{"class":"d-icon","src":"../../icons/"+(item.icon)+".svg"},[]),H("text",{"class":"d-label"},[T((item.label))]),H("text",{"class":"d-temp"},[T((item.max)+"° / "+(item.min)+"°")]),H("text",{"class":"d-rain"},[T((item.rain))])]))])]):null),((d.point)?H("view",{"class":"metrics"},[H("view",{"class":"reading"},[H("text",{"class":"met-name"},[T("体感温度")]),H("text",{"class":"met-value"},[T((d.point.feels))])]),H("view",{"class":"reading"},[H("text",{"class":"met-name"},[T("相对湿度")]),H("text",{"class":"met-value"},[T((d.point.humidity))])]),H("view",{"class":"reading"},[H("text",{"class":"met-name"},[T((d.point.windLabel))]),H("text",{"class":"met-value"},[T((d.point.wind)),H("text",{"class":"unit"},[T(" km/h")])])]),((d.air)?H("view",{"class":"reading"},[H("text",{"class":"met-name"},[T("空气质量")]),H("text",{"class":"met-value"},[T((d.air.aqi)),H("text",{"class":"unit"},[T(" "+(d.air.label))])])]):null)]):null),((d.point&&d.point.sunrise)?H("view",{"class":"sunline"},[H("text",{},[T("日出 "+(d.point.sunrise)+" · 日落 "+(d.point.sunset))]),((d.air&&d.air.pm25!=null)?H("text",{},[T("PM2.5 "+(d.air.pm25))]):null)]):null)]),H("view",{"class":"credit","bindtap":"showInfo"},[H("text",{},[T("晴屿 · "+(d.demo?'示例数据':d.provider)+" · 数据说明 ⓘ")]),((d.credits)?H("text",{"class":"weather-credit"},[T((d.credits))]):null),((d.mapLive)?H("text",{"class":"map-credit"},[T("OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors")]):null)]),((d.searching)?H("view",{"class":"search-layer","style":"padding-top:"+(d.pad)+"px"},[H("view",{"class":"find-bar","style":"height:"+(d.header)+"px;padding-right:"+(d.cap)+"px"},[H("view",{"class":"find-box"},[H("image",{"class":"find-icon","src":"../../icons/search.svg"},[]),H("input",{"class":"input","placeholder":"城市、拼音或首字母","value":(d.query),"focus":(false),"bindinput":"onInput","bindconfirm":"onConfirm","confirm-type":"search","maxlength":"65"},[]),((d.query)?H("view",{"class":"erase","bindtap":"clearSearch"},[T("×")]):null)])]),H("view",{"class":"search-heading"},[H("text",{"class":"subhead"},[T((d.query?'搜索结果':'选择城市'))]),H("view",{"class":"cancel","bindtap":"closeSearch"},[T("取消")])]),H("scroll-view",{"class":"search-scroll","scroll-y":(true)},[((!d.query)?H("view",{},[((d.favorites.length)?H("text",{"class":"minor"},[T("我的收藏")]):null),((d.favorites.length)?H("view",{"class":"tags"},[...(d.favorites).map((item,index)=>H("view",{"class":"chip","data-index":(index),"data-group":"favorites","bindtap":"chooseCity"},[T((item.name))]))]):null),((d.recent.length)?H("text",{"class":"minor"},[T("最近浏览")]):null),((d.recent.length)?H("view",{"class":"tags"},[...(d.recent).map((item,index)=>H("view",{"class":"chip","data-index":(index),"data-group":"recent","bindtap":"chooseCity"},[T((item.name))]))]):null),H("text",{"class":"minor"},[T("国内热门")]),H("view",{"class":"tags"},[...(d.hot).map((item,index)=>H("view",{"class":"chip","data-index":(index),"data-group":"hot","bindtap":"chooseCity"},[T((item.name))]))]),H("text",{"class":"hint"},[T("内置 "+(d.cnCount)+" 个国内取景点，试试「石家庄」或「sjz」。")]),H("text",{"class":"minor districts"},[T("按省份或地区浏览")]),H("view",{"class":"districts-grid"},[...(d.provinces).map((item,index)=>H("view",{"class":"district","data-index":(index),"bindtap":"chooseProvince"},[T((item.name))]))])]):null),((!d.query)?null:H("view",{},[...(d.results).map((item,index)=>H("view",{"class":"result","data-index":(index),"data-group":"results","bindtap":"chooseCity"},[H("view",{"class":"result-text"},[H("text",{},[T((item.name))]),H("text",{"class":"secondary"},[T((item.province?item.province:item.country)+" "+(item.spot))])]),H("text",{"class":"arrow"},[T("↗")])])),H("view",{"class":"search-status"},[T((d.searchStatus))])]))])]):null),((d.showModes)?H("view",{"class":"veil","bindtap":"closeModes"},[H("view",{"class":"sheet","catchtap":"nop"},[H("view",{"class":"sheet-head"},[H("text",{},[T("天气演示")]),H("view",{"class":"cancel","bindtap":"closeModes"},[T("关闭")])]),H("text",{"class":"caption"},[T("仅演示画面，不代表当地实际天气。")]),H("view",{"class":"options"},[...(d.modes).map((item,index)=>H("view",{"class":"option "+(d.demo&&d.mode===index?'chosen':''),"data-index":(index),"bindtap":"modeTap"},[H("image",{"class":"option-icon","src":"../../icons/mode"+(index)+".svg"},[]),H("text",{},[T((item.title))])]))]),H("view",{"class":"real-button","bindtap":"refresh"},[T("查看"+(d.city.name)+"当前天气")])])]):null),((d.info)?H("view",{"class":"veil","bindtap":"hideInfo"},[H("view",{"class":"sheet","catchtap":"nop"},[H("view",{"class":"sheet-head"},[H("text",{},[T("关于晴屿")]),H("view",{"class":"cancel","bindtap":"hideInfo"},[T("关闭")])]),H("text",{"class":"about"},[T("横拖旋转，双指缩放，点右侧回转键复位。点逐时天气，可预览未来时段的城市。")]),H("text",{"class":"about"},[T((d.mapDetail)+"。地标为艺术造型，模型不作导航依据。")]),H("text",{"class":"about"},[T("天气："+(d.provider)+"。按城市当地时间显示；未配置国内网关时使用 Open-Meteo（CC BY 4.0）格点天气。演示数据为虚构。")]),H("text",{"class":"about"},[T("地名：GeoNames via Open-Meteo。街区：OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors（ODbL）。")]),H("text",{"class":"about"},[T("演示和本地精确命中不联网搜名，其他在线搜索词会发送给地名服务；选定的城市坐标或瓦片编号用于获取天气与街区，不读取设备定位。")])])]):null)])];
+const tree=d=>[H("view",{"class":"world "+(d.dark?'dark':''),"style":"background:"+(d.style)+";color:"+(d.ink)+";padding-top:"+(d.pad)+"px"},[((d.oldGradient)?H("view",{"class":"outgoing fade-"+(d.fadeKey),"style":"background:"+(d.oldGradient)},[]):null),H("view",{"class":"navigation","style":"height:"+(d.header)+"px;padding-right:"+(d.cap)+"px"},[H("view",{"class":"city","bindtap":"openSearch","role":"button","aria-label":"搜索城市"},[H("image",{"class":"nav-icon","src":"../../icons/search.svg"},[]),H("text",{"class":"city-text"},[T((d.city.name))]),H("view",{"class":"chevron"},[])]),H("view",{"class":"fav "+(d.isFavorite?'on':''),"bindtap":"toggleFavorite","role":"button","aria-label":"收藏城市"},[T((d.isFavorite?'★':'☆'))])]),H("view",{"class":"location"},[H("text",{},[T((d.city.province?d.city.province:d.city.country))]),((d.city.spot)?H("text",{},[T(" · "+(d.city.spot))]):null)]),H("view",{"class":"readout"},[H("view",{"class":"temperature"},[T((d.point?d.point.temp:'–')),H("text",{"class":"degree"},[T("°")])]),H("view",{"class":"summary","bindtap":"refresh"},[H("text",{"class":"condition"},[T((d.point?d.point.label:d.source))]),H("text",{"class":"range"},[T((d.point?d.point.range:d.notice?'点击重试':'请稍候'))]),((d.active&&d.point&&d.point.rain)?H("text",{"class":"range"},[T("降水 "+(d.point.rain))]):null)]),H("view",{"class":"source","bindtap":"refresh"},[H("view",{"class":"micro "+(d.demo?'sim':'')},[H("view",{"class":"beacon"},[]),T((d.demo?'天气演示':d.active?(d.availability.hourly.status==='cache'?'缓存预报':'逐时预报'):d.source))]),H("text",{"class":"date"},[T((d.point?(d.demo?'模拟':d.point.date):'')+" "+(d.point?d.point.clock:''))])])]),H("view",{"class":"stage"},[H("canvas",{"type":"2d","id":"scene","class":"scene "+(d.searching||d.showModes||d.info?'covering':''),"bindtouchstart":"touchStart","catchtouchmove":"touchMove","bindtouchend":"touchEnd","bindtouchcancel":"touchEnd","aria-label":"微缩城市，拖动旋转，双指缩放"},[]),((d.canvasError)?H("view",{"class":"canvas-error","bindtap":"prepareCanvas"},[T("画布暂不可用，点击重试")]):null)]),H("view",{"class":"toolbar"},[H("view",{"class":"flat-control","bindtap":"openModes"},[H("image",{"class":"small-icon","src":"../../icons/effects.svg"},[]),T("天气演示")]),H("view",{"class":"map-tag","bindtap":"showInfo"},[H("view",{"class":"mini-diamond"},[]),T((d.mapLabel))]),H("view",{"class":"actions"},[H("view",{"class":"icon-button","bindtap":"toggleMotion","aria-label":"切换动画"},[H("image",{"class":"small-icon","src":"../../icons/"+(d.paused?'play':'pause')+".svg"},[])]),H("view",{"class":"icon-button","bindtap":"resetView","aria-label":"视角归位"},[H("image",{"class":"small-icon","src":"../../icons/reset.svg"},[])])])]),H("view",{"class":"panel"},[((d.notice)?H("view",{"class":"warning"},[H("text",{},[T((d.notice)+" · "+(d.point?'当前为缓存':'未显示虚拟天气'))]),H("view",{"class":"retry","bindtap":"refresh"},[T("重试")])]):null),((d.alerts.length)?H("view",{"class":"alerts"},[...(d.alerts).map((item,index)=>H("view",{"class":"alert-item "+(item.color),"data-index":(index),"bindtap":"toggleAlert"},[H("view",{"class":"alert-head"},[H("text",{"class":"alert-tag"},[T("预警")]),H("text",{"class":"alert-title"},[T((item.headline))])]),((d.showAlert===index)?H("view",{},[H("text",{"class":"alert-text"},[T((item.description))]),((item.instruction)?H("text",{"class":"alert-text"},[T((item.instruction))]):null)]):null)]))]):null),((!d.demo&&d.availability.alerts.status==='unavailable')?H("view",{"class":"period-status alert-status"},[T("气象预警 · 暂不可用")]):null),H("view",{"class":"panel-top"},[H("text",{"class":"section-title"},[T((d.demo?'模拟时段':'逐时天气'))]),((d.demo)?H("view",{"class":"link","bindtap":"refresh"},[T("返回当前天气 ↗")]):null),((d.demo)?null:H("view",{"class":"link","bindtap":"refresh"},[T("刷新天气 ↻")]))]),((d.points.length)?H("scroll-view",{"scroll-x":(true),"class":"hours","enhanced":(true),"show-scrollbar":(false)},[H("view",{"class":"hour-track"},[...(d.points).map((item,index)=>H("view",{"class":"hour "+(d.active===index?'selected':''),"data-index":(index),"bindtap":"chooseHour"},[H("text",{"class":"h-time"},[T((item.title))]),H("image",{"class":"w-icon","src":"../../icons/"+(item.icon)+".svg"},[]),H("text",{"class":"h-temp"},[T((item.temp)+"°")]),((item.rain)?H("text",{"class":"h-rain","aria-label":"降水概率 "+(item.rain)},[T((item.rain))]):null)]))])]):null),((d.points.length)?null:H("view",{"class":"empty"},[H("text",{},[T("拖动街区可旋转，双指可缩放")]),H("view",{"class":"try","bindtap":"openModes"},[T("试试晴天、雨夜或落雪 →")])])),((d.point&&d.points.length===1&&!d.demo)?H("view",{"class":"period-status"},[T("逐时天气 · "+(d.availability.hourly.label))]):null),((d.daily.length)?H("scroll-view",{"scroll-x":(true),"class":"days"},[H("view",{"class":"day-track"},[...(d.daily).map((item,index)=>H("view",{"class":"day"},[H("text",{"class":"d-name"},[T((item.day))]),H("image",{"class":"d-icon","src":"../../icons/"+(item.icon)+".svg"},[]),H("text",{"class":"d-label"},[T((item.label))]),H("text",{"class":"d-temp"},[T((item.max)+"° / "+(item.min)+"°")]),((item.rain)?H("text",{"class":"d-rain","aria-label":(item.rainPeriod)+"降水概率 "+(item.rain)},[T((item.rainPeriod)+" "+(item.rain))]):null)]))])]):null),((d.point&&!d.daily.length&&!d.demo)?H("view",{"class":"period-status"},[T("多日预报 · "+(d.availability.daily.label))]):null),((d.point)?H("view",{"class":"metrics"},[H("view",{"class":"reading"},[H("text",{"class":"met-name"},[T("体感温度")]),H("text",{"class":"met-value"},[T((d.point.feels))])]),H("view",{"class":"reading"},[H("text",{"class":"met-name"},[T("相对湿度")]),H("text",{"class":"met-value"},[T((d.point.humidity))])]),H("view",{"class":"reading"},[H("text",{"class":"met-name"},[T((d.point.windLabel))]),H("text",{"class":"met-value"},[T((d.point.wind)),H("text",{"class":"unit"},[T(" km/h")])])]),((d.air&&!d.active)?H("view",{"class":"reading"},[H("text",{"class":"met-name"},[T("空气质量"+(d.availability.air.status==='cache'?' · 缓存':''))]),H("text",{"class":"met-value"},[T((d.air.aqi)),H("text",{"class":"unit"},[T(" "+(d.air.label))])])]):null)]):null),((d.point&&d.point.sunrise||d.air&&!d.active&&d.air.pm25!=null)?H("view",{"class":"sunline"},[((d.point&&d.point.sunrise)?H("text",{},[T("日出 "+(d.point.sunrise)+" · 日落 "+(d.point.sunset))]):null),((d.air&&!d.active&&d.air.pm25!=null)?H("text",{},[T("PM2.5 "+(d.air.pm25)+" μg/m³")]):null)]):null)]),H("view",{"class":"credit","bindtap":"showInfo"},[H("text",{},[T("晴屿 · "+(d.demo?'示例数据':d.provider)+" · 数据说明 ⓘ")]),((d.credits)?H("text",{"class":"weather-credit"},[T((d.credits))]):null),((d.mapLive)?H("text",{"class":"map-credit"},[T("OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors")]):null)]),((d.searching)?H("view",{"class":"search-layer","style":"padding-top:"+(d.pad)+"px"},[H("view",{"class":"find-bar","style":"height:"+(d.header)+"px;padding-right:"+(d.cap)+"px"},[H("view",{"class":"find-box"},[H("image",{"class":"find-icon","src":"../../icons/search.svg"},[]),H("input",{"class":"input","placeholder":"城市、拼音或首字母","value":(d.query),"focus":(false),"bindinput":"onInput","bindconfirm":"onConfirm","confirm-type":"search","maxlength":"65"},[]),((d.query)?H("view",{"class":"erase","bindtap":"clearSearch"},[T("×")]):null)])]),H("view",{"class":"search-heading"},[H("text",{"class":"subhead"},[T((d.query?'搜索结果':'选择城市'))]),H("view",{"class":"cancel","bindtap":"closeSearch"},[T("取消")])]),H("scroll-view",{"class":"search-scroll","scroll-y":(true)},[((!d.query)?H("view",{},[((d.favorites.length)?H("text",{"class":"minor"},[T("我的收藏")]):null),((d.favorites.length)?H("view",{"class":"tags"},[...(d.favorites).map((item,index)=>H("view",{"class":"chip","data-index":(index),"data-group":"favorites","bindtap":"chooseCity"},[T((item.name))]))]):null),((d.recent.length)?H("text",{"class":"minor"},[T("最近浏览")]):null),((d.recent.length)?H("view",{"class":"tags"},[...(d.recent).map((item,index)=>H("view",{"class":"chip","data-index":(index),"data-group":"recent","bindtap":"chooseCity"},[T((item.name))]))]):null),H("text",{"class":"minor"},[T("国内热门")]),H("view",{"class":"tags"},[...(d.hot).map((item,index)=>H("view",{"class":"chip","data-index":(index),"data-group":"hot","bindtap":"chooseCity"},[T((item.name))]))]),H("text",{"class":"hint"},[T("内置 "+(d.cnCount)+" 个国内取景点，试试「石家庄」或「sjz」。")]),H("text",{"class":"minor districts"},[T("按省份或地区浏览")]),H("view",{"class":"districts-grid"},[...(d.provinces).map((item,index)=>H("view",{"class":"district","data-index":(index),"bindtap":"chooseProvince"},[T((item.name))]))])]):null),((!d.query)?null:H("view",{},[...(d.results).map((item,index)=>H("view",{"class":"result","data-index":(index),"data-group":"results","bindtap":"chooseCity"},[H("view",{"class":"result-text"},[H("text",{},[T((item.name))]),H("text",{"class":"secondary"},[T((item.province?item.province:item.country)+" "+(item.spot))])]),H("text",{"class":"arrow"},[T("↗")])])),H("view",{"class":"search-status"},[T((d.searchStatus))])]))])]):null),((d.showModes)?H("view",{"class":"veil","bindtap":"closeModes"},[H("view",{"class":"sheet","catchtap":"nop"},[H("view",{"class":"sheet-head"},[H("text",{},[T("天气演示")]),H("view",{"class":"cancel","bindtap":"closeModes"},[T("关闭")])]),H("text",{"class":"caption"},[T("仅演示画面，不代表当地实际天气。")]),H("view",{"class":"options"},[...(d.modes).map((item,index)=>H("view",{"class":"option "+(d.demo&&d.mode===index?'chosen':''),"data-index":(index),"bindtap":"modeTap"},[H("image",{"class":"option-icon","src":"../../icons/mode"+(index)+".svg"},[]),H("text",{},[T((item.title))])]))]),H("view",{"class":"real-button","bindtap":"refresh"},[T("查看"+(d.city.name)+"当前天气")])])]):null),((d.info)?H("view",{"class":"veil","bindtap":"hideInfo"},[H("view",{"class":"sheet","catchtap":"nop"},[H("view",{"class":"sheet-head"},[H("text",{},[T("关于晴屿")]),H("view",{"class":"cancel","bindtap":"hideInfo"},[T("关闭")])]),H("text",{"class":"about"},[T("横拖旋转，双指缩放，点右侧回转键复位。点逐时天气，可预览未来时段的城市。")]),H("text",{"class":"about"},[T((d.mapDetail)+"。地标为艺术造型，模型不作导航依据。")]),H("text",{"class":"about"},[T("天气："+(d.provider)+"。按城市当地时间显示；未配置国内网关时使用 Open-Meteo（CC BY 4.0）格点天气。演示数据为虚构。")]),((!d.demo)?H("view",{"class":"about"},[H("text",{"class":"data-line"},[T("当前天气 · "+(d.availability.current.label)+" "+(d.availability.current.localTime))]),H("text",{"class":"data-line"},[T("逐时天气 · "+(d.availability.hourly.label))]),H("text",{"class":"data-line"},[T("多日预报 · "+(d.availability.daily.label))]),H("text",{"class":"data-line"},[T("空气质量 · "+(d.availability.air.label)+" "+(d.availability.air.provider)+" "+(d.availability.air.localTime))]),H("text",{"class":"data-line"},[T("气象预警 · "+(d.availability.alerts.label)+" "+(d.availability.alerts.provider))])]):null),((d.availability.air.credits)?H("text",{"class":"about"},[T((d.availability.air.credits))]):null),((d.availability.alerts.credits)?H("text",{"class":"about"},[T((d.availability.alerts.credits))]):null),H("text",{"class":"about"},[T("地名：GeoNames via Open-Meteo。街区：OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors（ODbL）。")]),H("text",{"class":"about"},[T("演示和本地精确命中不联网搜名，其他在线搜索词会发送给地名服务；选定的城市坐标或瓦片编号用于获取天气与街区，不读取设备定位。")])])]):null)])];
 // Preview bridge; all network access is user initiated. Native delivery uses real wx APIs.
 require('config').startInDemo=true
 let page,frame=document.querySelector('#frame'),queued=false,ready=false
@@ -1923,7 +2011,7 @@ const wx={
   }
 }
 function start(){
-  page.onLoad();render();ready=true;page.onReady();page.onShow()
+  page.onLoad(Object.fromEntries(new URLSearchParams(window.location.search)));render();ready=true;page.onReady();page.onShow()
   document.addEventListener('visibilitychange',()=>document.hidden?page.onHide():page.onShow())
   window.addEventListener('pagehide',()=>page.onHide())
   window.addEventListener('pageshow',()=>page.onShow())
@@ -1942,8 +2030,12 @@ const weather=require('../../lib/weather')
 const store=require('../../lib/store')
 const search=require('../../lib/search')
 const renderer=require('../../lib/renderer')
+const availability=require('../../lib/availability')
+const share=require('../../lib/share')
+const {hasLandmark}=require('../../lib/geometry')
 const {theme}=require('../../lib/tone')
 const RETRY_DELAYS=[30000,60000,120000]
+const ALERT_REFRESH=60000, ALERT_MAX_AGE=120000
 const wxStore={get:k=>wx.getStorageSync(k),set:(k,v)=>wx.setStorageSync(k,v)}
 function pageGradient(t){return 'linear-gradient(175deg,'+t.sky+' 0%,'+t.glow+' 46%,'+t.base+' 84%)'}
 function distance(t){return Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)}
@@ -1961,9 +2053,10 @@ Page({
     mapLabel:'城市示意',mapDetail:'',mapLive:false,style:pageGradient(initial),ink:initial.ink,dark:false,paused:false,
     provider:'Open-Meteo',credits:'',query:'',searching:false,searchStatus:'',results:[],recent:[],favorites:[],hot:places.hot,provinces:places.provinces,cnCount:places.domestic.length,province:'',
     air:null,alerts:[],showAlert:-1,isFavorite:false,
+    availability:{...availability.forecast('loading'),air:availability.entry('loading'),alerts:availability.entry('unsupported')},
     modes:weather.modes,mode:0,showModes:false,info:false,canvasError:false
   },
-  onLoad(){
+  onLoad(options){
     this._net=net.create();this._epoch=0;this._search=0;this._active=true;this._lastAttempt=0;this._failCount=0
     this._tileCache=new Map()
     const sys=wx.getWindowInfo?wx.getWindowInfo():wx.getSystemInfoSync()
@@ -1975,17 +2068,20 @@ Page({
     const recent=store.loadRecent(wxStore,places.restore)
     const favorites=store.loadFavorites(wxStore,places.restore)
     this.setData({pad,header,cap,recent,favorites})
-    this._mode=0
-    this.select(recent[0]||places.curated[0],!!conf.startInDemo)
+    const incoming=share.read(options)
+    this._mode=incoming.mode??0
+    this._requestedHour=incoming.time
+    this.select(incoming.place||recent[0]||places.curated[0],incoming.place?incoming.mode!==null:!!conf.startInDemo)
     this._searchCtl=search.create(places,{
       isDemo:()=>this.data.demo,
       search:q=>this._net.search(q),
       onCancel:()=>this._net.cancel('search'),
       onResults:r=>{if(!this._dead)this.setData({results:r.results,searchStatus:r.status})}
     })
-    this.unwatchNetwork=wx.onNetworkStatusChange?wx.onNetworkStatusChange(r=>{
-      if(r&&r.isConnected&&this._active&&!this.data.demo){this._failCount=0;this.refresh()}
-    }):null
+    this._networkListener=r=>{
+      if(r&&r.isConnected&&this._active&&!this.data.demo&&!this._pending)this.refresh()
+    }
+    if(wx.onNetworkStatusChange)this.unwatchNetwork=wx.onNetworkStatusChange(this._networkListener)
   },
   onReady(){this.prepareCanvas()},
   prepareCanvas(){
@@ -2005,32 +2101,34 @@ Page({
   onShow(){
     this._active=true;this.visibility()
     const age=Date.now()-this._lastAttempt
-    if(this._place&&!this.data.demo&&age>this.retryDelay())this.refresh()
+    this.checkFreshness()
+    if(this._place&&!this.data.demo&&!this._pending&&age>=this.retryDelay())this.refresh()
     this.watch()
   },
-  onHide(){this._active=false;clearInterval(this._tick);this.visibility()},
+  onHide(){this._active=false;clearInterval(this._tick);clearTimeout(this._retryTimer);this.visibility()},
   onUnload(){
     this._dead=true;this._epoch++;this._search++
     clearInterval(this._tick);clearTimeout(this._skyTimer);clearTimeout(this._seek);clearTimeout(this._resize);clearTimeout(this._retryTimer)
     if(this._searchCtl)this._searchCtl.cancel()
-    if(this.unwatchNetwork)this.unwatchNetwork()
+    if(typeof this.unwatchNetwork==='function')this.unwatchNetwork()
+    else if(wx.offNetworkStatusChange)wx.offNetworkStatusChange(this._networkListener)
     this._net.cancel();if(this._engine)this._engine.destroy()
   },
   onShareAppMessage(){
-    const p=this._place,pt=this.data.point
-    return {title:pt?p.name+' · '+pt.temp+'° '+pt.label+' | 晴屿':'晴屿 · 微缩城市天气',path:'/pages/home/home'}
+    const {title,query}=this.onShareTimeline()
+    return {title,path:'/pages/home/home'+(query?'?'+query:'')}
   },
   onShareTimeline(){
-    const p=this._place,pt=this.data.point
-    return {title:pt?p.name+' · '+pt.temp+'° '+pt.label+' | 晴屿':'晴屿 · 微缩城市天气'}
+    return share.write(this._place,this.data.point,this.data.active>0,this.data.demo,this._mode,this.data.availability.current.status==='cache')
   },
   retryDelay(){return this._failCount>0?RETRY_DELAYS[Math.min(this._failCount-1,RETRY_DELAYS.length-1)]:conf.fresh},
-  retryDelayAfterFail(){return RETRY_DELAYS[Math.min(this._failCount-1,RETRY_DELAYS.length-1)]||conf.fresh},
   watch(){
     clearInterval(this._tick)
     this._tick=setInterval(()=>{
-      if(!this._active||this.data.demo||this.data.searching)return
-      if(Date.now()-this._lastAttempt>=this.retryDelay())this.refresh()
+      if(!this._active||this.data.demo)return
+      this.checkFreshness()
+      if(!this.data.searching&&!this._pending&&Date.now()-this._lastAttempt>=this.retryDelay())this.refresh()
+      else if(this.hasAlerts(this._place)&&!this._alertsPending&&Date.now()-this._alertsAttempt>=ALERT_REFRESH)this.fetchAlerts(this._place,this._epoch,true)
     },15000)
   },
   visibility(){
@@ -2045,98 +2143,157 @@ Page({
   select(p,demo,force=false){
     if(!store.validPlace(p))return
     const serial=++this._epoch
-    this._net.cancel('weather');this._net.cancel('tiles');this._net.cancel('air');this._net.cancel('alerts')
-    const same=this._place&&this._place.id===p.id
+    this._net.cancel('weather');this._net.cancel('air');this._net.cancel('alerts')
+    this._pending=this._alertsPending=false
+    const same=this._place&&this._place.id===p.id&&this._place.lat===p.lat&&this._place.lon===p.lon
+    const sameMode=same&&this.data.demo===demo&&(!demo||this.data.mode===this._mode)
+    if(!sameMode){this._failCount=0;this._hourTime=this._requestedHour||''}
+    this._requestedHour=''
+    clearTimeout(this._retryTimer)
     if(!same){
       const cached=this._tileCache.get(p.id)
-      if(cached){this._tiles=cached.tiles;this._tileCache.delete(p.id);this._tileCache.set(p.id,{tiles:cached.tiles})}
+      if(cached&&cached.lat===p.lat&&cached.lon===p.lon){this._tiles=cached.tiles;this._tileCache.delete(p.id);this._tileCache.set(p.id,cached)}
       else this._tiles=null
     }
-    this._place=p;this._lastAttempt=Date.now()
-    const haveMap=!!this._tiles
-    const isFav=store.isFavorite(wxStore,p)
-    this.setData({city:p,demo,showModes:false,showAlert:-1,isFavorite:isFav,mapLabel:haveMap?'地图轮廓':'城市示意',mapLive:haveMap,
-      mapDetail:haveMap?'已加载地图建筑轮廓':demo?'离线地标与街区示意':'正在获取街区轮廓',mode:this._mode})
+    this._place=p;this._lastAttempt=Date.now();this._weatherRecord=null
+    this.setData({city:p,demo,showModes:false,showAlert:sameMode?this.data.showAlert:-1,isFavorite:store.isFavorite(wxStore,p),mode:this._mode})
+    this.updateMap(p,demo,sameMode)
     this.visibility()
     if(demo){
       const pts=weather.demo(this._mode)
-      this.present(pts,{daily:pts.daily,air:null,alerts:[]},'天气演示','')
+      this.setData({air:null,alerts:[]})
+      this.setAvailability('air',availability.entry('demo'))
+      this.setAvailability('alerts',availability.entry('demo'))
+      this.present({points:pts,daily:pts.daily},'demo','天气演示')
       return
     }
-    this._failCount=0
-    if(conf.liveMap&&!haveMap){
-      this._net.city(p).then(parts=>{
-        if(serial!==this._epoch)return
-        this._tiles=parts;this._tileCache.set(p.id,{tiles:parts});if(this._tileCache.size>2)this._tileCache.delete(this._tileCache.keys().next().value)
-        this.setData({mapLabel:'地图轮廓',mapLive:true,mapDetail:'OpenFreeMap 建筑轮廓，部分高度估算'});this.draw()
-      }).catch(()=>{
-        if(serial!==this._epoch)return
-        this._net.cancel('tiles')
-        this.setData({mapLabel:'城市示意',mapLive:false,mapDetail:'地图未加载或建筑不足，当前街区为示意'})
-      })
-    }else if(!conf.liveMap&&!haveMap)this.setData({mapDetail:'地图加载已关闭，当前街区为示意'})
     const providerId=this.providerFor(p)
-    const hit=store.cacheRecord(wxStore,p,weather)
+    const hit=store.cacheRecord(wxStore,p)
     const cached=store.cacheHit(hit.rec,p,providerId,weather)
+    const sameProvider=hit.rec&&hit.rec.providerId===providerId
+    this.fetchAir(p,serial,providerId,sameProvider?hit.rec.air:null,force)
+    if(this.hasAlerts(p))this.fetchAlerts(p,serial,sameMode)
+    else{this.setData({alerts:[]});this.setAvailability('alerts',availability.entry('unsupported'))}
     if(cached&&!force&&Date.now()-cached.time<conf.fresh){
       this._lastAttempt=cached.time
-      store.touchHit(wxStore,p,cached,weather)
-      this.present(cached.points,{daily:cached.daily,air:cached.air,alerts:cached.alerts},'最近更新','')
+      store.touchHit(wxStore,p,cached)
+      this.present(cached,'cache','最近更新')
       return
     }
-    this.present(cached?cached.points:[],cached?{daily:cached.daily,air:cached.air,alerts:cached.alerts}:{daily:[],air:null,alerts:[]},cached?'缓存 · 更新中':'正在更新','')
+    this._pending=true
+    this.present(cached,cached?'cache':'loading',cached?'缓存 · 更新中':'正在更新')
     this._net.forecast(p).then(points=>{
       if(serial!==this._epoch)return
-      this._lastAttempt=Date.now();this._failCount=0
-      const payload={points,daily:points.daily||[],air:cached?cached.air:null,alerts:cached?cached.alerts:[]}
-      store.storeCache(wxStore,p,payload,providerId,Date.now(),weather)
-      this.present(points,payload,'当前天气','')
-      this.fetchExtras(p,serial,providerId)
+      this._pending=false;this._lastAttempt=Date.now();this._failCount=0
+      const rec=store.storeCache(wxStore,p,{points,daily:points.daily,dataAt:points.dataAt,air:this.data.air},providerId,this._lastAttempt)
+      this.present(rec,'live','当前天气')
     }).catch(e=>{
       if(serial!==this._epoch)return
-      this._failCount++
+      this._pending=false;this._lastAttempt=Date.now();this._failCount++
       const fallback=store.cacheHit(hit.rec,p,providerId,weather)
       if(fallback){
-        store.touchHit(wxStore,p,fallback,weather)
-        this.present(fallback.points,{daily:fallback.daily,air:fallback.air,alerts:fallback.alerts},'上次缓存',errorText(e))
-      }else this.present([],{daily:[],air:null,alerts:[]},'暂无实况',errorText(e))
+        store.touchHit(wxStore,p,store.cacheRecord(wxStore,p).rec||fallback)
+        this.present(fallback,'cache','上次缓存',errorText(e))
+      }else this.present(null,'unavailable','暂无实况',errorText(e))
       this.scheduleRetry(serial)
     })
   },
+  updateMap(p,demo,sameMode){
+    const fallback=hasLandmark(p)?'特色地标':'城市示意'
+    const show=(mapDetail,mapLive=false)=>this.setData({mapLabel:mapLive?'地图轮廓':fallback,mapLive,mapDetail})
+    if(!sameMode){this._mapEpoch=(this._mapEpoch||0)+1;this._net.cancel('tiles');this._mapPending=false;this._mapAttempt=null}
+    if(this._tiles)return show('OpenFreeMap 建筑轮廓，部分高度估算',true)
+    if(demo||!conf.liveMap)return show(demo?'离线街区示意':'地图加载已关闭，当前街区为示意')
+    if(this._mapPending||this._mapAttempt!==null&&Date.now()-this._mapAttempt<60000)return
+    const serial=this._mapEpoch
+    this._mapPending=true;this._mapAttempt=Date.now();show('正在获取街区轮廓')
+    this._net.city(p).then(parts=>{
+      if(this._dead||serial!==this._mapEpoch)return
+      this._mapPending=false;this._tiles=parts
+      this._tileCache.set(p.id,{tiles:parts,lat:p.lat,lon:p.lon})
+      if(this._tileCache.size>2)this._tileCache.delete(this._tileCache.keys().next().value)
+      show('OpenFreeMap 建筑轮廓，部分高度估算',true);this.draw()
+    }).catch(()=>{
+      if(this._dead||serial!==this._mapEpoch)return
+      this._mapPending=false;this._net.cancel('tiles')
+      show('地图未加载或建筑不足，当前街区为示意')
+    })
+  },
   providerFor(p){return (p.domestic&&conf.domesticForecast)?weather.PROVIDERS.qweather:weather.PROVIDERS.openMeteo},
-  // 空气与预警：独立请求、独立降级；晚到结果不覆盖新城市，且不重置天气时间戳。
-  fetchExtras(p,serial,providerId){
+  hasAlerts(p){return !!(p&&p.domestic&&conf.domesticForecast)},
+  setAvailability(key,value){this.setData({availability:{...this.data.availability,[key]:value}})},
+  fetchAir(p,serial,providerId,cached,force){
+    const airProvider=p.domestic&&this._net.endpoints().cnAir?weather.PROVIDERS.qweather:weather.PROVIDERS.openMeteo
+    const usable=cached&&cached.providerId===airProvider&&availability.airFresh(cached)?cached:null
+    const show=(air,status)=>{
+      this.setData({air})
+      this.setAvailability('air',availability.entry(status,airProvider,air?.receivedAt,air?.dataAt,air?.time,air?.credits))
+    }
+    show(usable,usable?'cache':'loading')
+    if(usable&&!force&&Date.now()-usable.receivedAt<conf.fresh)return
     this._net.air(p).then(air=>{
       if(serial!==this._epoch)return
-      if(!air){this.setData({air:null});return}
-      this.setData({air})
-      store.mergeExtras(wxStore,p,{air},weather)
-    }).catch(()=>{if(serial===this._epoch)this.setData({air:null})})
-    if(providerId!==weather.PROVIDERS.qweather){if(this.data.alerts.length)this.setData({alerts:[],showAlert:-1});return}
-    this._net.alerts(p).then(alerts=>{
+      const current=air&&{...air,receivedAt:Date.now()}
+      if(!availability.airFresh(current)){const fallback=availability.airFresh(usable)?usable:null;return show(fallback,fallback?'cache':'unavailable')}
+      show(current,'live')
+      store.mergeExtras(wxStore,p,{air:current},providerId)
+    }).catch(()=>{if(serial===this._epoch){const fallback=availability.airFresh(usable)?usable:null;show(fallback,fallback?'cache':'unavailable')}})
+  },
+  fetchAlerts(p,serial,keep=false){
+    const provider=weather.PROVIDERS.qweather
+    this._alertsAttempt=Date.now();this._alertsPending=true
+    if(!keep||!['live','empty'].includes(this.data.availability.alerts.status)){
+      this.setData({alerts:[],showAlert:-1});this.setAvailability('alerts',availability.entry('loading',provider))
+    }
+    this._net.alerts(p).then(({items,credits})=>{
       if(serial!==this._epoch)return
-      this.setData({alerts:Array.isArray(alerts)?alerts:[],showAlert:-1})
-      store.mergeExtras(wxStore,p,{alerts:Array.isArray(alerts)?alerts:[]},weather)
-    }).catch(()=>{if(serial===this._epoch)this.setData({alerts:[],showAlert:-1})})
+      this._alertsPending=false
+      const opened=this.data.alerts[this.data.showAlert]?.id
+      this.setData({alerts:items,showAlert:items.findIndex(a=>a.id===opened)})
+      this.setAvailability('alerts',availability.entry(items.length?'live':'empty',provider,Date.now(),items[0]?.issuedAt,'',credits))
+    }).catch(()=>{
+      if(serial!==this._epoch)return
+      this._alertsPending=false;this.setData({alerts:[],showAlert:-1})
+      this.setAvailability('alerts',availability.entry('unavailable',provider))
+    })
+  },
+  checkFreshness(){
+    if(this.data.demo)return
+    const now=Date.now(),rec=this._weatherRecord
+    if(rec&&!store.cacheHit(rec,this._place,rec.providerId,weather,now))this.present(null,'unavailable','暂无实况','天气数据已过期')
+    if(this.data.air&&!availability.airFresh(this.data.air,now)){
+      this.setAvailability('air',{...this.data.availability.air,status:'unavailable',label:'暂不可用'})
+      this.setData({air:null})
+    }
+    const alerts=this.data.availability.alerts
+    const items=this.data.alerts.filter(a=>a.expiresAt===null||a.expiresAt>now)
+    const expired=alerts.receivedAt!==null&&now-alerts.receivedAt>=ALERT_MAX_AGE
+    if(expired||items.length!==this.data.alerts.length){
+      const visible=expired?[]:items
+      this.setData({alerts:visible,showAlert:-1})
+      if(!visible.length)this.setAvailability('alerts',availability.entry('unavailable',weather.PROVIDERS.qweather))
+    }
   },
   scheduleRetry(serial){
     clearTimeout(this._retryTimer)
-    if(this._dead||this.data.demo)return
-    const delay=this.retryDelayAfterFail()
+    if(this._dead||!this._active||this.data.demo)return
+    const delay=this.retryDelay()
     this._retryTimer=setTimeout(()=>{
       if(this._dead||serial!==this._epoch||!this._active)return
-      if(!this.data.demo)this.refresh()
+      if(!this.data.demo&&!this.data.searching&&!this._pending)this.refresh()
     },delay)
   },
-  present(points,extras,source,notice){
-    points=Array.isArray(points)?points:[]
+  present(record,status,source,notice=''){
+    this._weatherRecord=status==='demo'?null:record
+    const points=record?.points||[],daily=record?.daily||[]
     this._data=points
     const current=points[0]||{}
-    const pid=current.providerId||this.providerFor(this._place)
-    const provider=weather.providerName(pid)
-    this.setData({points,daily:(extras&&extras.daily)||[],air:(extras&&extras.air)||null,
-      alerts:(extras&&extras.alerts)||[],showAlert:-1,source,notice,active:0,provider,credits:current.attributions||''})
-    this.pick(0)
+    const pid=this.providerFor(this._place)
+    const forecast=availability.forecast(status,pid,record)
+    const index=this._hourTime?points.findIndex(p=>p.time===this._hourTime):-1
+    if(index<0&&(status==='live'||status==='demo'))this._hourTime=''
+    this.setData({points,daily,source,notice,provider:weather.providerName(pid),credits:current.attributions||'',availability:{...this.data.availability,...forecast}})
+    this.pick(Math.max(index,0))
   },
   pick(i){
     const point=this._data[i]||null
@@ -2153,7 +2310,7 @@ Page({
   },
   chooseHour(e){
     const i=Number(e.currentTarget.dataset.index)
-    if(this._data[i])this.pick(i)
+    if(this._data[i]){this._hourTime=i?this._data[i].time:'';this.pick(i)}
   },
   toggleAlert(e){
     const i=Number(e.currentTarget.dataset.index)||0

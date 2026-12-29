@@ -10,6 +10,7 @@ function type(code){
   return ['clear','partly','cloud','overcast'][code]
 }
 function round(n,suffix){return Number.isFinite(n)?Math.round(n)+(suffix||''):'—'}
+function probability(n){return Number.isFinite(n)&&n>=0&&n<=100?Math.round(n)+'%':''}
 const PROVIDERS={openMeteo:'open-meteo',qweather:'qweather'}
 function providerName(id){return id===PROVIDERS.qweather?'和风天气':'Open-Meteo'}
 function providerIdOf(data){
@@ -30,6 +31,7 @@ function parsePoint(r) {
     wind:round(r.wind_speed_10m),windLabel:windDirection(r.wind_direction_10m),
     direction:r.wind_direction_10m||0,humidity:round(r.relative_humidity_2m,'%'),
     precipitation:Number.isFinite(r.precipitation)?Number(r.precipitation.toFixed(1)):null,
+    rain:probability(r.precipitation_probability),
     speed:r.wind_speed_10m||0,twilight:day&&(hr===6||hr===17||hr===18),
     sunrise:'',sunset:'',uv:''
   }
@@ -42,20 +44,18 @@ function isDayport(p,rise,set){
   return !(p.time<rise||p.time>=set)
 }
 const WEEK=['周日','周一','周二','周三','周四','周五','周六']
-function dayLabel(time,n){
-  if(n===0)return '今天'
-  if(n===1)return '明天'
-  const d=new Date(time+'T12:00:00')
-  return Number.isNaN(d.getTime())?'':WEEK[d.getDay()]
+function dayLabel(time,base){
+  const d=new Date(time+'T00:00:00Z'),diff=(d-Date.parse(base+'T00:00:00Z'))/86400000
+  return diff===0?'今天':diff===1?'明天':WEEK[d.getUTCDay()]||''
 }
 // 多日预报：Open-Meteo 为 parallel arrays；QWeather 适配层为 daily.rows。
-function buildDays(daily){
+function buildDays(daily,base){
   const times=Array.isArray(daily.time)?daily.time:[]
   const rows=Array.isArray(daily.rows)?daily.rows:null
   const out=[]
   for(let n=0;n<Math.min(times.length,7);n++){
     const time=String(times[n]||'')
-    if(!/^\d{4}-\d\d-\d\d/.test(time))continue
+    if(!/^\d{4}-\d\d-\d\d$/.test(time)||!Number.isFinite(Date.parse(time)))continue
     const src=rows&&rows[n]?rows[n]:null
     const max=src?src.max:(daily.temperature_2m_max||[])[n]
     const min=src?src.min:(daily.temperature_2m_min||[])[n]
@@ -67,9 +67,9 @@ function buildDays(daily){
     const label=(src&&src.label)||(code==null?'天气未知':labels[code]||'天气未知')
     const rain=src?src.rain:(daily.precipitation_probability_max||[])[n]
     const uv=src?src.uv:(daily.uv_index_max||[])[n]
-    out.push({date:dayText(time),day:dayLabel(time,out.length),max:round(max),min:round(min),sky,
+    out.push({date:dayText(time),day:dayLabel(time,base||times[0]),max:round(max),min:round(min),sky,
       code:Number.isInteger(code)?code:-1,label,icon:sky,
-      rain:Number.isFinite(rain)?Math.round(rain)+'%':'',uv:Number.isFinite(uv)?Math.round(uv):'',
+      rain:probability(rain),rainPeriod:(src&&src.rainPeriod)||'',uv:Number.isFinite(uv)?Math.round(uv):'',
       sunrise:hourText(rise),sunset:hourText(set)})
   }
   return out
@@ -88,7 +88,7 @@ function decode(data) {
   if(Array.isArray(hourly.time))hourly.time.forEach((t,i)=>{
     if(points.length>=13 || !t || t<=now.time)return
     const obj={}
-    fields.split(',').forEach(k=>{obj[k]=hourly[k]&&hourly[k][i]})
+    hourlyFields.split(',').forEach(k=>{obj[k]=hourly[k]&&hourly[k][i]})
     obj.time=t;obj.originalLabel=hourly.originalLabel&&hourly.originalLabel[i]
     const p=parsePoint(obj)
     if(p){
@@ -111,12 +111,21 @@ function decode(data) {
       p.twilight=p.day&&isDayport(p,rise,set)&&Math.min(Math.abs(mins(p.time)-mins(rise)),Math.abs(mins(p.time)-mins(set)))<48
     }
   })
-  points.daily=buildDays(Object.assign({},days,{rows:rows||undefined}))
+  points.daily=buildDays(days,now.time.slice(0,10))
   points.providerId=providerId
   return points
 }
 const fields='temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m'
-function query(p){return {latitude:p.lat,longitude:p.lon,timezone:'auto',forecast_days:5,current:fields,hourly:fields,daily:'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,uv_index_max',wind_speed_unit:'kmh',temperature_unit:'celsius',precipitation_unit:'mm'}}
+const hourlyFields=fields+',precipitation_probability'
+function query(p){return {latitude:p.lat,longitude:p.lon,timezone:'auto',forecast_days:5,current:fields,hourly:hourlyFields,daily:'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,uv_index_max',wind_speed_unit:'kmh',temperature_unit:'celsius',precipitation_unit:'mm'}}
+function localStamp(value,offset){
+  const t=typeof value==='string'&&Number.isFinite(offset)?Date.parse(value+'Z')-offset*1000:NaN
+  return Number.isFinite(t)?t:null
+}
+function instant(value){
+  const t=typeof value==='string'&&/(?:Z|[+-]\d\d:\d\d)$/i.test(value)?Date.parse(value):NaN
+  return Number.isFinite(t)?t:null
+}
 // 空气质量：Open-Meteo 返回 current.us_aqi / pm2_5；QWeather 由 qweather.cjs 归一成 {aqi,label,tone,pm25,primary}。
 // us_aqi 分级（US EPA）。仅作显示，不作为健康建议。
 const AQI_LEVELS=[
@@ -124,7 +133,7 @@ const AQI_LEVELS=[
   {max:200,label:'中度污染',tone:'poor'},{max:300,label:'重度污染',tone:'bad'},{max:Infinity,label:'严重污染',tone:'hazard'}
 ]
 function aqiInfo(aqi){
-  if(!Number.isFinite(aqi))return null
+  if(!Number.isFinite(aqi)||aqi<0)return null
   const v=Math.round(aqi)
   const band=AQI_LEVELS.find(b=>v<=b.max)||AQI_LEVELS[AQI_LEVELS.length-1]
   return {aqi:v,label:band.label,tone:band.tone}
@@ -140,15 +149,26 @@ function parseAir(data){
   }
   const info=aqiInfo(raw)
   if(!info)return null
-  return {aqi:info.aqi,label:info.label,tone:info.tone,pm25:pm,primary,providerId:providerIdOf(data)}
+  return {aqi:info.aqi,label:info.label,tone:info.tone,pm25:pm,primary,providerId:providerIdOf(data),
+    dataAt:localStamp(data.current&&data.current.time,data.utc_offset_seconds),time:data.current&&data.current.time||'',
+    credits:Array.isArray(data.attributions)?data.attributions.join('\n'):''}
 }
 // 预警：QWeather v1 alerts 结构（Open-Meteo 无预警数据）。统一成有限字段；未知颜色归为蓝。
 const ALERT_COLORS=['red','orange','yellow','blue']
-function parseAlerts(data){
+function parseAlerts(data,now=Date.now()){
   if(!data||!Array.isArray(data.alerts))return []
+  const action=a=>String(a.messageType&&a.messageType.code||a.messageType||'').toLowerCase()
+  const superseded=new Set()
+  for(const a of data.alerts){
+    if(a&&['update','cancel'].includes(action(a))&&Array.isArray(a.messageType.supersedes)){
+      a.messageType.supersedes.forEach(id=>superseded.add(String(id)))
+    }
+  }
   const out=[]
   for(const a of data.alerts){
     if(!a||typeof a!=='object')continue
+    const expiresAt=instant(a.expireTime)
+    if(action(a)==='cancel'||superseded.has(String(a.id))||expiresAt!==null&&expiresAt<=now)continue
     const event=a.eventType&&a.eventType.name?String(a.eventType.name).slice(0,40):'气象预警'
     const raw=String(a.color&&a.color.code||'').toLowerCase()
     const color=ALERT_COLORS.includes(raw)?raw:(a.severity==='extreme'||a.severity==='severe'?'red':a.severity==='moderate'?'yellow':'blue')
@@ -156,11 +176,10 @@ function parseAlerts(data){
     out.push({id:String(a.id||event+':'+out.length),event,color,headline:headline||event,
       description:String(a.description||a.headline||'').slice(0,240),
       instruction:String(a.instruction||'').slice(0,240),
-      issuedAt:dayText(a.issuedTime||''),expireAt:dayText(a.expireTime||'')})
-    if(out.length>=4)break
+      issuedAt:instant(a.issuedTime),expiresAt})
   }
   const rank={red:4,orange:3,yellow:2,blue:1}
-  return out.sort((x,y)=>(rank[y.color]||0)-(rank[x.color]||0))
+  return out.sort((x,y)=>rank[y.color]-rank[x.color]||(y.issuedAt||0)-(x.issuedAt||0)).slice(0,4)
 }
 const modes=[
   {title:'晴天',code:0,temp:24,day:1}, {title:'多云',code:2,temp:19,day:1},
@@ -177,7 +196,8 @@ function demo(index) {
     const t=m.temp+Math.round(2*Math.sin(i/2.4))-(day?0:1)+(m.day?0:1)
     const p=parsePoint({time:'2026-01-'+(hour+i>23?'02':'01')+'T'+('0'+h).slice(-2)+(i?':00':':15'),
       weather_code:code,is_day:day?1:0,temperature_2m:t,apparent_temperature:t-2,wind_speed_10m:index===5?28:12,
-      wind_direction_10m:120,relative_humidity_2m:code>=45?87:54,precipitation:code>=51?2.4:0})
+      wind_direction_10m:120,relative_humidity_2m:code>=45?87:54,precipitation:code>=51?2.4:0,
+      precipitation_probability:i?(code>=51?80:code===3?25:0):null})
     p.title=i?p.clock.slice(0,2)+'时':'示例';p.range=(m.temp+3)+'° / '+(m.temp-5)+'°'
     p.providerId=PROVIDERS.openMeteo
     return p
@@ -192,4 +212,4 @@ function demo(index) {
   points.daily=daily;points.providerId=PROVIDERS.openMeteo;points.demo=true
   return points
 }
-module.exports={type,parsePoint,decode,query,modes,demo,windDirection,providerName,providerIdOf,PROVIDERS,aqiInfo,parseAir,parseAlerts,buildDays}
+module.exports={type,parsePoint,decode,query,modes,demo,windDirection,providerName,providerIdOf,PROVIDERS,aqiInfo,parseAir,parseAlerts,buildDays,localStamp}
