@@ -1,5 +1,5 @@
-// Preview bridge; all network access is user initiated. Native delivery uses real wx APIs.
-require('config').startInDemo=true
+const previewLive=new URLSearchParams(window.location.search).get('previewLive')==='1'
+require('config').startInDemo=!previewLive
 let page,frame=document.querySelector('#frame'),queued=false,ready=false
 const canvas=document.createElement('canvas')
 canvas.requestAnimationFrame=callback=>window.requestAnimationFrame(callback)

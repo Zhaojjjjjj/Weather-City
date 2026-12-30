@@ -50,6 +50,7 @@ function create(fetcher=fetch,opts={}){
   const ipWindow=new Map() // ip -> {minute,count}
   const tiles=lru(opts.tileCache||96)
   const short=lru(opts.shortCache||192)
+  const inflight=new Map()
   const log=opts.log||null
   function note(entry){if(log)try{log(Object.assign({ts:new Date().toISOString()},entry))}catch(e){}}
   return http.createServer(async(req,res)=>{
@@ -71,7 +72,16 @@ function create(fetcher=fetch,opts={}){
     }
     else{try{target=upstream(u)}catch{}}
     if(!target)return answer(400,'{}')
-    // 每 IP 与全局限流。
+    const cnRoute=routeKind==='cn-forecast'||routeKind==='cn-air'||routeKind==='cn-alerts'
+    const cnKey=cnRoute?routeKind+':'+target.lat.toFixed(2)+','+target.lon.toFixed(2):null
+    const cacheHeaders=(storedAt)=>({'X-Cache':'hit','X-Cache-Age':String(Math.max(0,Math.floor((Date.now()-storedAt)/1000)))})
+    if(cnRoute){
+      const hit=short.get(cnKey),now=Date.now()
+      if(hit&&hit.expires>now)return answer(200,JSON.stringify(hit.value),'application/json',cacheHeaders(hit.storedAt))
+    }else if(target.pathname.endsWith('.pbf')){
+      const entry=tiles.get(target.href)
+      if(entry)return answer(200,entry.buf,'application/vnd.mapbox-vector-tile',cacheHeaders(entry.storedAt))
+    }
     const tick=Math.floor(Date.now()/60000),ip=(req.socket&&req.socket.remoteAddress)||'unknown'
     if(tick!==minute){minute=tick;count=0;ipWindow.clear()}
     const seen=ipWindow.get(ip)
@@ -85,26 +95,35 @@ function create(fetcher=fetch,opts={}){
     const started=Date.now()
     res.once('finish',()=>note({event:'request',route:routeKind,status:res.statusCode,durationMs:Date.now()-started}))
     try{
-      if(routeKind==='cn-forecast'||routeKind==='cn-air'||routeKind==='cn-alerts'){
+      if(cnRoute){
         if(!process.env.QWEATHER_KEY||!process.env.QWEATHER_HOST)return answer(503,'{}')
-        const {lat,lon}=target
-        // 坐标取 2 位小数（≈1km）做缓存键，与 QWeather 取整精度一致。
-        const key=routeKind+':'+lat.toFixed(2)+','+lon.toFixed(2)
-        const hit=short.get(key)
-        if(hit&&hit.expires>Date.now())return answer(200,JSON.stringify(hit.value))
-        let data
-        if(routeKind==='cn-forecast')data=await qweather.load(lat,lon,fetcher)
-        else if(routeKind==='cn-alerts')data=await qweather.loadAlerts(lat,lon,fetcher)
-        else{const air=await qweather.loadAir(lat,lon,fetcher);if(!air.supported)return answer(200,JSON.stringify({providerId:'qweather',supported:false})) ;data=air}
-        const ttl=routeKind==='cn-alerts'?60*1000:5*60*1000
-        short.set(key,{value:data,expires:Date.now()+ttl})
-        return answer(200,JSON.stringify(data))
+        const {lat,lon}=target,ttl=routeKind==='cn-alerts'?60*1000:5*60*1000
+        let job=inflight.get(cnKey)
+        if(!job){
+          job=(async()=>{
+            if(routeKind==='cn-forecast')return qweather.load(lat,lon,fetcher)
+            if(routeKind==='cn-alerts')return qweather.loadAlerts(lat,lon,fetcher)
+            const air=await qweather.loadAir(lat,lon,fetcher)
+            return air.supported?air:{providerId:'qweather',supported:false}
+          })().then(data=>{
+            inflight.delete(cnKey)
+            const now=Date.now()
+            if(!(data.providerId==='qweather'&&data.supported===false))short.set(cnKey,{value:data,expires:now+ttl,storedAt:now})
+            return data
+          },err=>{inflight.delete(cnKey);throw err})
+          inflight.set(cnKey,job)
+        }
+        const data=await job
+        return answer(200,JSON.stringify(data),'application/json',{'X-Cache':'miss','X-Cache-Age':'0'})
       }
-      // 透明代理路线：瓦片可长缓存（内容不可变），JSON 不缓存由客户端控制。
       const isTile=target.pathname.endsWith('.pbf')
-      if(isTile){const hit=tiles.get(target.href);if(hit)return answer(200,hit,'application/vnd.mapbox-vector-tile',{'X-Cache':'hit'})}
       const r=await fetcher(target,{redirect:'error',signal:AbortSignal.timeout(8500),headers:{'user-agent':'QingYuCityWeather/0.1'}})
-      if(!r.ok){note({event:'upstream_error',route:routeKind,status:r.status});return answer(r.status===429?429:502,'{}')}
+      if(!r.ok){
+        note({event:'upstream_error',route:routeKind,status:r.status})
+        const code=[400,404].includes(r.status)?r.status:r.status===429?429:502
+        const retry=r.headers&&typeof r.headers.get==='function'?r.headers.get('retry-after'):null
+        return answer(code,'{}','application/json',code===429?{'Retry-After':/^\d+$/.test(retry||'')?retry:'60'}:{})
+      }
       const chunks=[];let len=0
       for await(const chunk of r.body){
         len+=chunk.length
@@ -112,9 +131,9 @@ function create(fetcher=fetch,opts={}){
         chunks.push(Buffer.from(chunk))
       }
       const b=Buffer.concat(chunks)
-      if(isTile){tiles.set(target.href,b)}
+      if(isTile)tiles.set(target.href,{buf:b,storedAt:Date.now()})
       else JSON.parse(b.toString('utf8'))
-      return answer(200,b,isTile?'application/vnd.mapbox-vector-tile':'application/json',isTile?{'X-Cache':'miss'}:{})
+      return answer(200,b,isTile?'application/vnd.mapbox-vector-tile':'application/json',isTile?{'X-Cache':'miss','X-Cache-Age':'0'}:{})
     }catch(e){
       note({event:'error',route:routeKind,reason:e?.name==='TimeoutError'?'timeout':'upstream'})
       return answer(502,'{}')

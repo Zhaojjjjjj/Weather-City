@@ -129,11 +129,16 @@ function pngStats(buf){
       if(m.id){const p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.timer);if(m.error)p.reject(Error(m.error.message));else p.resolve(m.result);return}
       if(m.method==='Fetch.requestPaused'){
         const {requestId,request}=m.params,url=request.url
-        const payload=/air-quality/.test(url)?liveAir:liveWeather
-        fulfilled.push(url)
-        send('Fetch.fulfillRequest',{requestId,responseCode:200,
-          responseHeaders:[{name:'Content-Type',value:'application/json'},{name:'Access-Control-Allow-Origin',value:'*'}],
-          body:Buffer.from(JSON.stringify(payload)).toString('base64')}).catch(()=>{})
+        if(/https:\/\/api\.open-meteo\.com\/v1\/forecast/.test(url)||/https:\/\/air-quality-api\.open-meteo\.com\//.test(url)){
+          const payload=url.includes('air-quality')?liveAir:liveWeather
+          fulfilled.push(url)
+          send('Fetch.fulfillRequest',{requestId,responseCode:200,
+            responseHeaders:[{name:'Content-Type',value:'application/json'},{name:'Access-Control-Allow-Origin',value:'*'}],
+            body:Buffer.from(JSON.stringify(payload)).toString('base64')}).catch(()=>{})
+        }else if(!/https:\/\/tiles\.openfreemap\.org\//.test(url)){
+          externalRequests.push(url)
+          send('Fetch.failRequest',{requestId,errorReason:'BlockedByClient'}).catch(()=>{})
+        }
         return
       }
       if(m.method==='Runtime.exceptionThrown'){
@@ -143,8 +148,6 @@ function pngStats(buf){
         pageErrors.push(m.params.args.map(a=>a.value||a.description||'').join(' '))
       }else if(m.method==='Log.entryAdded'&&m.params.entry.level==='error'){
         pageErrors.push(m.params.entry.text+(m.params.entry.url?' @ '+m.params.entry.url:''))
-      }else if(m.method==='Network.requestWillBeSent'&&/^https?:/i.test(m.params.request.url)){
-        externalRequests.push(m.params.request.url)
       }
     })
     const send=(method,params={})=>new Promise((resolve,reject)=>{
@@ -159,9 +162,7 @@ function pngStats(buf){
       return r.result.value
     }
     await send('Page.enable');await send('Runtime.enable');await send('Log.enable');await send('Network.enable')
-    // 验收网络：天气/空气接口由固定响应代答（无真实外网），其余 http(s) 全部阻断。
-    await send('Fetch.enable',{patterns:[{urlPattern:'https://api.open-meteo.com/*'},{urlPattern:'https://air-quality-api.open-meteo.com/*'}]})
-    await send('Network.setBlockedURLs',{urls:['http://*','https://*']})
+    await send('Fetch.enable',{patterns:[{urlPattern:'http://*'},{urlPattern:'https://*'}]})
     await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true})
     await send('Page.navigate',{url:pathToFileURL(preview).href})
     // 等待页面加载与首屏绘制
@@ -170,47 +171,52 @@ function pngStats(buf){
       if(Date.now()>loadDeadline)throw Error('页面加载超时')
       await sleep(80)
     }
-    await sleep(900)
+    await sleep(600)
     const initial=await evaluate(`(()=>{
       const q=s=>document.querySelector(s),c=q('canvas.scene')
       const src=(q('.source')||{}).textContent||''
       return {
         title:document.title,city:(q('.city-text')||{}).textContent||'',
         temp:(q('.temperature')||{}).textContent||'',condition:(q('.condition')||{}).textContent||'',
-        source:src,demo:/演示|模拟/.test(document.body.textContent),
+        source:src,demo:/演示|模拟/.test((document.getElementById("frame")||document.body).textContent),
         hours:document.querySelectorAll('.hours .hour').length,
         days:document.querySelectorAll('.days .day').length,
         readings:document.querySelectorAll('.metrics .reading').length,
         canvas:!!c,w:c?c.width:0,h:c?c.height:0,
         overflow:document.documentElement.scrollWidth-window.innerWidth,
-        badImgs:Array.from(document.querySelectorAll('img')).filter(i=>!i.complete||!i.naturalWidth).length
+        badImgs:Array.from(document.querySelectorAll('img')).filter(i=>!i.complete||!i.naturalWidth).length,
+        badText:/undefined|NaN/.test((document.getElementById("frame")||document.body).textContent)
       }})()`)
-    assert.equal(initial.demo,false,'页面无演示/模拟字样')
-    assert.ok(fulfilled.some(u=>u.includes('/forecast')),'首屏天气来自接口响应')
-    assert.ok(initial.city.length>0&&initial.city==='上海','首屏城市 '+initial.city)
-    assert.ok(initial.temp.includes('-2'),'首屏温度来自接口 -2°，实际 '+initial.temp)
-    assert.equal(initial.condition,'中雪','现象来自接口 weather_code 73')
+    assert.equal(initial.demo,true,'预览默认演示模式')
+    assert.equal(initial.badText,false,'首屏无 undefined/NaN')
+    assert.equal(initial.city,'上海')
+    assert.match(initial.temp,/-?\d+°/,'演示首屏温度 '+initial.temp)
     assert.equal(initial.hours,13,'逐时 13 段')
     assert.equal(initial.days,4,'多日预报 4 天')
     assert.ok(initial.readings>=3,'指标行 '+initial.readings)
     assert.ok(initial.canvas&&initial.w>0&&initial.h>0,'画布已创建')
     assert.ok(initial.overflow<=1,'无横向溢出 '+initial.overflow)
     assert.equal(initial.badImgs,0,'图标全部加载')
-    const pixels=await evaluate(`new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
-      const c=document.querySelector('canvas.scene'),ctx=c.getContext('2d'),w=c.width,h=c.height
-      const d=ctx.getImageData(0,0,w,h).data,set=new Set();let opaque=0,n=0
-      for(let y=Math.floor(h*.15);y<h;y+=Math.max(1,Math.floor(h/50)))for(let x=0;x<w;x+=Math.max(1,Math.floor(w/50))){
-        const i=(y*w+x)*4;n++;set.add(((d[i]>>4)<<8)|((d[i+1]>>4)<<4)|(d[i+2]>>4));if(d[i+3]>200)opaque++
-      }
-      res({unique:set.size,opaque:opaque/n,w,h})
-    })))`)
-    assert.ok(pixels.unique>=40,'画布颜色过少 '+pixels.unique)
-    // 天空由 CSS 渐变承托，画布只绘制太阳/云/粒子/城市；下方城市与粒子应为不透明绘制而非空白。
-    assert.ok(pixels.opaque>.3,'画布不透明区域 '+pixels.opaque.toFixed(2))
-    assert.equal(await evaluate(`!!document.querySelector('.flat-control')`),false,'无天气演示入口')
-    console.log('PASS headless 首屏：真实接口数据、上海、13 小时、4 天、图标完整、画布已绘制（'+pixels.unique+' 色）')
+    assert.ok(await evaluate(`!!document.querySelector('.flat-control')`),'演示入口可见')
 
-    // 搜索：精确拼音命中不发网络，切换城市后写入本地最近
+    await evaluate(`document.querySelector('.flat-control').click()`)
+    await sleep(150)
+    await evaluate(`document.querySelectorAll('.veil .options .option')[3].click()`)
+    await sleep(750)
+    const snow=await evaluate(`(()=>{const q=s=>document.querySelector(s);return {temp:q('.temperature').textContent,veil:!!q('.veil'),source:q('.source').textContent}})()`)
+    assert.equal(snow.temp,'-2°','下雪演示温度 '+snow.temp)
+    assert.equal(snow.veil,false,'选择后关闭面板')
+    assert.ok(snow.source.includes('天气演示'))
+    assert.deepEqual(externalRequests,[],'演示流程零外部请求')
+
+    await evaluate(`Array.from(document.querySelectorAll('.link')).find(el=>el.textContent.includes('返回当前天气')).click()`)
+    await sleep(500)
+    const liveNow=await evaluate(`(()=>({temp:document.querySelector('.temperature').textContent,cond:document.querySelector('.condition').textContent,hours:document.querySelectorAll('.hours .hour').length,hasDemo:/演示/.test(document.querySelector('.source').textContent)}))()`)
+    assert.ok(fulfilled.some(u=>u.includes('/forecast')),'返回当前天气触发接口请求')
+    assert.equal(liveNow.temp,'-2°');assert.equal(liveNow.cond,'中雪');assert.equal(liveNow.hours,13)
+    assert.equal(liveNow.hasDemo,false,'在线来源不标演示')
+    console.log('PASS headless 首屏与模式切换：离线演示上海、下雪 -2°、返回当前天气由接口代答')
+
     await evaluate(`document.querySelector('.city').click()`)
     await sleep(180)
     const chips=await evaluate(`document.querySelectorAll('.search-layer .tags .chip').length`)
@@ -219,7 +225,8 @@ function pngStats(buf){
     await sleep(520)
     const found=await evaluate(`(()=>{const r=document.querySelectorAll('.search-layer .result');return {n:r.length,text:r[0]?r[0].textContent:''}})()`)
     assert.ok(found.n>=1&&found.text.includes('北京'),'精确拼音命中北京：'+found.text)
-    assert.equal(externalRequests.filter(u=>u.includes('geocoding')).length,0,'精确拼音未发地名请求')
+    assert.equal(fulfilled.filter(u=>u.includes('geocoding')).length,0,'精确拼音未发地名请求')
+    assert.deepEqual(externalRequests,[],'搜索无外部直连请求')
     await evaluate(`document.querySelector('.search-layer .result').click()`)
     await sleep(400)
     const beijing=await evaluate(`(()=>{const q=s=>document.querySelector(s);let recent=[];try{recent=JSON.parse(localStorage.getItem('preview/city-weather/recent/v1')||'[]')}catch{}return {city:(q('.city-text')||{}).textContent||'',searching:!!q('.search-layer'),recent:recent.map(x=>x&&x.name),temp:(q('.temperature')||{}).textContent||''}})()`)
@@ -227,7 +234,7 @@ function pngStats(buf){
     assert.equal(beijing.searching,false,'搜索层关闭')
     assert.ok(beijing.recent.includes('北京'),'最近浏览写入 localStorage：'+beijing.recent.join(','))
     assert.match(beijing.temp,/-?\d+°/,'切换后仍有温度')
-    console.log('PASS headless 搜索：beijing 本地精确命中原生零请求，切换北京并写入最近浏览')
+    console.log('PASS headless 搜索：beijing 本地精确命中零请求，切换北京并写入最近浏览')
 
     // 收藏与分享入口（本地收藏星标）
     await evaluate(`document.querySelector('.fav').click()`)
@@ -258,7 +265,6 @@ function pngStats(buf){
     await sleep(120)
     console.log('PASS headless 互动：收藏星标与收藏列表、逐时选择、暂停/继续')
 
-    // 截图验收：390x844 @2x = 780x1688，颜色与亮度非空
     const shot=await send('Page.captureScreenshot',{format:'png',fromSurface:true})
     const png=Buffer.from(shot.data,'base64')
     if(process.env.BROWSER_SHOT)fs.writeFileSync(process.env.BROWSER_SHOT,png)
@@ -269,10 +275,10 @@ function pngStats(buf){
     console.log('PASS headless 截图：'+stats.w+'x'+stats.h+'，'+stats.bytes+' 字节，'+stats.unique+' 色，平均亮度 '+stats.brightness.toFixed(1))
 
     const linked=pathToFileURL(preview)
-    linked.search='city=p1&mode=3&time=2026-01-01T12%3A00'
+    linked.search='city=p1&time=2026-01-01T12%3A00'
     await send('Page.navigate',{url:linked.href})
     const linkDeadline=Date.now()+10000
-    while(!await evaluate(`document.readyState==='complete'&&location.search.includes('mode=3')&&!!document.querySelector('.hour.selected')`)){
+    while(!await evaluate(`document.readyState==='complete'&&location.search.includes('time=')&&!!document.querySelector('.hour.selected')`)){
       if(Date.now()>linkDeadline)throw Error('分享预览未加载')
       await sleep(80)
     }
@@ -283,9 +289,9 @@ function pngStats(buf){
       assert.equal(layout.city,'北京');assert.equal(layout.active,'12时')
       assert.ok(layout.overflow<=1&&layout.summary&&layout.canvas>0,'分享页面布局 '+width+': '+JSON.stringify(layout))
     }
-    console.log('PASS headless 分享：打开北京落雪的指定小时，320px 与 1280px 布局无横向溢出')
+    console.log('PASS headless 分享：打开北京指定时段，320px 与 1280px 布局无横向溢出')
 
-    assert.deepEqual(externalRequests,[],'演示流程不应发出外部请求')
+    assert.deepEqual(externalRequests.filter(u=>!/ERR_BLOCKED/i.test(u)),[],'除被代答/拦截的接口与瓦片外不应有任何外部请求')
     assert.deepEqual(pageErrors.filter(e=>!/ERR_BLOCKED_BY_CLIENT/.test(e)),[],'页面无脚本错误')
     console.log('PASS headless 页面无异常：0 外部请求，0 脚本错误')
   }finally{

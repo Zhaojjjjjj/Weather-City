@@ -20,7 +20,7 @@ function previewFresh(){
 }
 console.log(run(path.join(root,'scripts/check-syntax.js'),['--run']))
 console.log(previewFresh())
-for(const s of ['tests/run.js','tests/cn.cjs','tests/features.cjs','tests/gateway.cjs','tests/preview.cjs']){
+for(const s of ['tests/run.js','tests/cn.cjs','tests/features.cjs','tests/gateway.cjs','tests/preview.cjs','tests/regressions.cjs']){
   const out=run(path.join(root,s))
   console.log(out.split('\n').slice(-1)[0]||out)
 }

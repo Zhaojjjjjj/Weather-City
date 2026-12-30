@@ -28,26 +28,46 @@ const fetchMock=async url=>{
   if(String(url).includes('air-quality'))return {status:200,json:async()=>({current:{us_aqi:46,pm2_5:11,time:'2026-01-01T10:00'},utc_offset_seconds:28800}),arrayBuffer:async()=>new ArrayBuffer(0)}
   throw Error('mock offline: '+url)
 }
-const ctx=vm.createContext({document:doc,window:{location:{search:''},addEventListener(){},requestAnimationFrame(){return 1},cancelAnimationFrame(){},devicePixelRatio:1},queueMicrotask,console,setInterval(){},clearInterval(){},setTimeout,clearTimeout,URL,URLSearchParams,AbortController,fetch:fetchMock})
-vm.runInContext(source,ctx)
-const page=vm.runInContext('page',ctx)
+function createPreview(search=''){
+  const localFrame=new E('div'),localRequests=[]
+  const localDoc={createElement:t=>new E(t),querySelector:()=>localFrame,createTextNode:t=>Object.assign(new E('#text'),{text:t}),addEventListener(){}}
+  const fetcher=async url=>{localRequests.push(String(url));return fetchMock(url)}
+  const ctx=vm.createContext({document:localDoc,window:{location:{search},addEventListener(){},requestAnimationFrame(){return 1},cancelAnimationFrame(){},devicePixelRatio:1},queueMicrotask,console,setInterval(){},clearInterval(){},setTimeout,clearTimeout,URL,URLSearchParams,AbortController,fetch:fetcher})
+  vm.runInContext(source,ctx)
+  return {ctx,frame:localFrame,requests:localRequests,page:vm.runInContext('page',ctx)}
+}
 const visibleText=node=>(node.text!=null?node.text:'')+node.children.map(visibleText).join(' ')
 const wait=()=>new Promise(r=>setTimeout(r,1))
 ;(async()=>{
- await wait()
- assert.ok(!/undefined|NaN/.test(visibleText(frame)),'可见文本无 undefined/NaN')
- assert.ok(frame.find('stage'));assert.equal(page.data.city.name,'上海')
- await wait();await wait()
- assert.ok(requests.some(u=>u.includes('/forecast')),'预览首屏请求真实天气接口')
- assert.equal(page.data.point.temp,'21');assert.equal(page.data.point.sky,'snow')
- assert.equal(frame.flat().filter(n=>n.tag==='img'&&!n.src).length,0)
- assert.ok(!frame.find('flat-control')||!/演示/.test(visibleText(frame)),'界面无演示入口')
- frame.find('city').click();await wait();assert.ok(frame.find('input'))
- frame.find('input').oninput({target:{value:'巴黎'}});await wait()
- frame.find('result').click();await wait();assert.equal(page.data.city.name,'巴黎')
- frame.flat().filter(n=>n.dataset.tap==='chooseHour')[3].click();await wait();assert.equal(page.data.active,3)
- assert.ok(frame.find('h-rain'));assert.equal(page.data.mapLabel,'特色地标')
- frame.find('map-tag').click();await wait();assert.equal(page.data.info,true)
- page.onUnload()
- console.log('PASS HTML preview DOM simulation: live fetch start, icons, search, switch city, hourly selection, info')
+  {
+    const {page,frame,requests}=createPreview('')
+    for(let i=0;i<5;i++)await wait()
+    assert.equal(page.data.demo,true,'预览默认进入演示模式')
+    assert.equal(requests.filter(u=>u.includes('/forecast')).length,0,'演示首屏不发天气请求')
+    assert.ok(!/undefined|NaN/.test(visibleText(frame)),'可见文本无 undefined/NaN')
+    assert.ok(frame.find('stage'));assert.equal(page.data.city.name,'上海')
+    assert.ok(frame.find('flat-control'),'演示入口可见')
+    frame.find('flat-control').click();await wait()
+    assert.ok(frame.find('options'))
+    frame.flat().filter(n=>n.dataset.tap==='modeTap')[3].click();await wait()
+    assert.equal(page.data.point.sky,'snow');assert.equal(page.data.demo,true)
+    assert.equal(frame.flat().filter(n=>n.tag==='img'&&!n.src).length,0)
+    frame.find('city').click();await wait();assert.ok(frame.find('input'))
+    frame.find('input').oninput({target:{value:'巴黎'}});await wait()
+    frame.find('result').click();await wait();assert.equal(page.data.city.name,'巴黎')
+    frame.flat().filter(n=>n.dataset.tap==='chooseHour')[3].click();await wait();assert.equal(page.data.active,3)
+    assert.ok(frame.find('h-rain'));assert.equal(page.data.mapLabel,'特色地标')
+    frame.find('map-tag').click();await wait();assert.equal(page.data.info,true)
+    page.onUnload()
+  }
+  {
+    const {page,frame,requests}=createPreview('?previewLive=1')
+    for(let i=0;i<5;i++)await wait()
+    assert.equal(page.data.demo,false,'previewLive=1 进入在线模式')
+    assert.ok(requests.some(u=>u.includes('/forecast')),'在线预览首屏请求天气接口')
+    assert.equal(page.data.point.temp,'21');assert.equal(page.data.point.sky,'snow')
+    assert.ok(!/undefined|NaN/.test(visibleText(frame)),'在线首屏可见文本无 undefined/NaN')
+    page.onUnload()
+  }
+  console.log('PASS HTML preview DOM simulation: demo offline start, snow mode, icons, search, hourly selection, previewLive=1 online start')
 })().catch(e=>{console.error(e);process.exitCode=1})

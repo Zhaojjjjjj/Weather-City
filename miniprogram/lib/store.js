@@ -2,13 +2,10 @@
 // v1 曾在读取时覆盖获取时间，无法可靠迁移其天气缓存。收藏和历史键不变。
 const RECENT='city-weather/recent/v1', FAVORITES='city-weather/favorites/v1', CACHE='city-weather/weather/v2'
 const RECENT_MAX=6, CACHE_MAX=8, FAVORITES_MAX=12
-const STALE=require('./config').stale
+const conf=require('./config'),STALE=conf.stale
 function read(store,key){try{const v=store.get(key);return v==null?null:v}catch(e){return null}}
 function write(store,key,v){try{store.set(key,v);return true}catch(e){return false}}
-function validPlace(p){
-  return !!p && typeof p.name==='string' && p.name.length>0 && typeof p.id==='string' &&
-    Number.isFinite(p.lat) && Number.isFinite(p.lon) && Math.abs(p.lat)<=90 && Math.abs(p.lon)<=180
-}
+const validPlace=require('./places').valid
 function restore(list,lookup){return (Array.isArray(list)?list:[]).filter(validPlace).map(p=>lookup?lookup(p):p)}
 function touch(list,p,max){
   const next=[p,...list.filter(r=>r.id!==p.id)].slice(0,max)
@@ -39,7 +36,7 @@ function isFavorite(store,p){return loadFavorites(store).some(r=>r.id===p.id)}
 // ---- 天气缓存 ----
 // time 是成功获取时间，dataAt 是供应商数据时间。数组顺序表示最近访问。
 function pointsValid(points,weather){
-  return Array.isArray(points)&&points.length>0&&points.every(q=>q&&typeof q.label==='string'&&typeof q.day==='boolean'&&q.sky===weather.type(q.code))
+  return Array.isArray(points)&&points.length>0&&points.every(q=>q&&typeof q.time==='string'&&typeof q.label==='string'&&typeof q.day==='boolean'&&q.sky===weather.type(q.code))
 }
 function cacheRecord(store,p,weather=require('./weather')){
   const list=read(store,CACHE)
@@ -54,7 +51,7 @@ function cacheHit(rec,p,providerId,weather,now=Date.now()){
   if(!pointsValid(rec.points,weather))return null
   const age=now-rec.time
   if(!Number.isFinite(age)||age<0||age>=STALE)return null
-  if(Number.isFinite(rec.dataAt)&&now-rec.dataAt>=STALE)return null
+  if(Number.isFinite(rec.dataAt)&&now-rec.dataAt>=STALE+conf.hourBucket)return null
   return rec
 }
 function touchHit(store,p,rec){

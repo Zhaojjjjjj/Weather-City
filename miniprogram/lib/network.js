@@ -51,11 +51,9 @@ function create(){
     const data=await request(cn?ep.cnForecast:ep.forecast,cn?{latitude:p.lat,longitude:p.lon}:query(p),'weather')
     if(cn&&data&&data.providerId!==PROVIDERS.qweather&&data.provider!=='QWeather')throw Error('Unexpected weather provider')
     if(cn&&data&&data.providerId===PROVIDERS.qweather&&!data.current)throw Error('天气数据格式不完整')
-    const points=decode(data)
-    const dataAt=localStamp(points[0].time,data.utc_offset_seconds)
-    if(Number.isFinite(data.utc_offset_seconds)&&(dataAt===null||Date.now()-dataAt>=conf.stale||dataAt-Date.now()>45*60000))throw Error('stale weather')
-    points.dataAt=dataAt
-    return points
+    const result=decode(data),dataAt=result.dataAt
+    if(Number.isFinite(data.utc_offset_seconds)&&(dataAt===null||Date.now()-dataAt>=conf.stale+conf.hourBucket||dataAt-Date.now()>45*60000))throw Error('stale weather')
+    return result
   }
   // 空气质量：独立降级，失败不影响主天气。
   async function air(p){

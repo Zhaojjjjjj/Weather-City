@@ -21,10 +21,10 @@ function errorText(e){
   if(/stale/.test(msg))return '天气数据已过期'
   return '天气服务暂不可用'
 }
-const initial=theme(weather.demo(0)[0])
+const initial=theme(weather.demo(0).points[0])
 Page({
   data:{
-    oldGradient:"",fadeKey:"",pad:44,header:40,cap:105,city:places.curated[0],point:null,points:[],daily:[],active:0,source:'正在更新',notice:'',demo:false,
+    oldGradient:"",fadeKey:"",pad:44,header:40,cap:105,city:places.curated[0],point:null,points:[],daily:[],active:0,source:'正在更新',sourceLabel:'正在更新',notice:'',demo:false,
     mapLabel:'城市示意',mapDetail:'',mapLive:false,style:pageGradient(initial),ink:initial.ink,dark:false,paused:false,
     provider:'Open-Meteo',credits:'',query:'',searching:false,searchStatus:'',results:[],recent:[],favorites:[],hot:places.hot,provinces:places.provinces,cnCount:places.domestic.length,province:'',
     air:null,alerts:[],showAlert:-1,isFavorite:false,
@@ -32,7 +32,7 @@ Page({
     modes:weather.modes,mode:0,showModes:false,info:false,canvasError:false
   },
   onLoad(options){
-    this._net=net.create();this._epoch=0;this._search=0;this._active=true;this._lastAttempt=0;this._failCount=0
+    this._net=net.create();this._epoch=0;this._active=true;this._lastAttempt=0;this._failCount=0
     this._tileCache=new Map()
     const sys=wx.getWindowInfo?wx.getWindowInfo():wx.getSystemInfoSync()
     let c
@@ -45,8 +45,8 @@ Page({
     this.setData({pad,header,cap,recent,favorites})
     const incoming=share.read(options)
     this._mode=incoming.mode??0
-    this._requestedHour=incoming.time
-    this.select(incoming.place||recent[0]||places.curated[0],incoming.place?incoming.mode!==null:!!conf.startInDemo)
+    this._hourTime=incoming.time||''
+    this.select(incoming.place||recent[0]||places.curated[0],incoming.place?incoming.demo:!!conf.startInDemo)
     this._searchCtl=search.create(places,{
       isDemo:()=>this.data.demo,
       search:q=>this._net.search(q),
@@ -82,8 +82,8 @@ Page({
   },
   onHide(){this._active=false;clearInterval(this._tick);clearTimeout(this._retryTimer);this.visibility()},
   onUnload(){
-    this._dead=true;this._epoch++;this._search++
-    clearInterval(this._tick);clearTimeout(this._skyTimer);clearTimeout(this._seek);clearTimeout(this._resize);clearTimeout(this._retryTimer)
+    this._dead=true;this._epoch++
+    clearInterval(this._tick);clearTimeout(this._skyTimer);clearTimeout(this._resize);clearTimeout(this._retryTimer)
     if(this._searchCtl)this._searchCtl.cancel()
     if(typeof this.unwatchNetwork==='function')this.unwatchNetwork()
     else if(wx.offNetworkStatusChange)wx.offNetworkStatusChange(this._networkListener)
@@ -122,8 +122,7 @@ Page({
     this._pending=this._alertsPending=false
     const same=this._place&&this._place.id===p.id&&this._place.lat===p.lat&&this._place.lon===p.lon
     const sameMode=same&&this.data.demo===demo&&(!demo||this.data.mode===this._mode)
-    if(!sameMode){this._failCount=0;this._hourTime=this._requestedHour||''}
-    this._requestedHour=''
+    if(!sameMode){this._failCount=0;if(this._place)this._hourTime=''}
     clearTimeout(this._retryTimer)
     if(!same){
       const cached=this._tileCache.get(p.id)
@@ -135,11 +134,10 @@ Page({
     this.updateMap(p,demo,sameMode)
     this.visibility()
     if(demo){
-      const pts=weather.demo(this._mode)
       this.setData({air:null,alerts:[]})
       this.setAvailability('air',availability.entry('demo'))
       this.setAvailability('alerts',availability.entry('demo'))
-      this.present({points:pts,daily:pts.daily},'demo','天气演示')
+      this.present(weather.demo(this._mode),'demo','天气演示')
       return
     }
     const providerId=this.providerFor(p)
@@ -157,10 +155,10 @@ Page({
     }
     this._pending=true
     this.present(cached,cached?'cache':'loading',cached?'缓存 · 更新中':'正在更新')
-    this._net.forecast(p).then(points=>{
+    this._net.forecast(p).then(result=>{
       if(serial!==this._epoch)return
       this._pending=false;this._lastAttempt=Date.now();this._failCount=0
-      const rec=store.storeCache(wxStore,p,{points,daily:points.daily,dataAt:points.dataAt,air:this.data.air},providerId,this._lastAttempt)
+      const rec=store.storeCache(wxStore,p,{points:result.points,daily:result.daily,dataAt:result.dataAt,air:this.data.air},providerId,this._lastAttempt)
       this.present(rec,'live','当前天气')
     }).catch(e=>{
       if(serial!==this._epoch)return
@@ -228,7 +226,17 @@ Page({
       this.setAvailability('alerts',availability.entry(items.length?'live':'empty',provider,Date.now(),items[0]?.issuedAt,'',credits))
     }).catch(()=>{
       if(serial!==this._epoch)return
-      this._alertsPending=false;this.setData({alerts:[],showAlert:-1})
+      this._alertsPending=false
+      const prev=this.data.availability.alerts,now=Date.now()
+      const fresh=keep&&prev.receivedAt!==null&&now-prev.receivedAt<ALERT_MAX_AGE
+      const visible=fresh?this.data.alerts.filter(a=>a.expiresAt===null||a.expiresAt>now):[]
+      if(visible.length){
+        const opened=visible[this.data.showAlert]?.id
+        this.setData({alerts:visible,showAlert:visible.findIndex(a=>a.id===opened)})
+        this.setAvailability('alerts',availability.entry('cache',provider,prev.receivedAt,prev.dataAt,'',prev.credits))
+        return
+      }
+      this.setData({alerts:[],showAlert:-1})
       this.setAvailability('alerts',availability.entry('unavailable',provider))
     })
   },
@@ -243,10 +251,14 @@ Page({
     const alerts=this.data.availability.alerts
     const items=this.data.alerts.filter(a=>a.expiresAt===null||a.expiresAt>now)
     const expired=alerts.receivedAt!==null&&now-alerts.receivedAt>=ALERT_MAX_AGE
-    if(expired||items.length!==this.data.alerts.length){
-      const visible=expired?[]:items
-      this.setData({alerts:visible,showAlert:-1})
-      if(!visible.length)this.setAvailability('alerts',availability.entry('unavailable',weather.PROVIDERS.qweather))
+    if(expired){
+      this.setData({alerts:[],showAlert:-1})
+      this.setAvailability('alerts',availability.entry('unavailable',weather.PROVIDERS.qweather))
+      return
+    }
+    if(items.length!==this.data.alerts.length){
+      this.setData({alerts:items,showAlert:-1})
+      if(!items.length)this.setAvailability('alerts',availability.entry('unavailable',weather.PROVIDERS.qweather))
     }
   },
   scheduleRetry(serial){
@@ -267,7 +279,7 @@ Page({
     const forecast=availability.forecast(status,pid,record)
     const index=this._hourTime?points.findIndex(p=>p.time===this._hourTime):-1
     if(index<0&&(status==='live'||status==='demo'))this._hourTime=''
-    this.setData({points,daily,source,notice,provider:weather.providerName(pid),credits:current.attributions||'',availability:{...this.data.availability,...forecast}})
+    this.setData({points,daily,source,notice,provider:weather.providerName(pid),credits:current.attributions||record?.attributions||'',availability:{...this.data.availability,...forecast}})
     this.pick(Math.max(index,0))
   },
   pick(i){
@@ -279,7 +291,8 @@ Page({
       clearTimeout(this._skyTimer)
       this._skyTimer=setTimeout(()=>{if(!this._dead)this.setData({oldGradient:''})},570)
     }
-    this.setData({point,active:i,style:next,ink:t.ink,dark:t.dark,...patch})
+    const sourceLabel=availability.sourceLabel({demo:this.data.demo,active:i,hourlyStatus:this.data.availability.hourly.status,source:this.data.source})
+    this.setData({point,active:i,sourceLabel,style:next,ink:t.ink,dark:t.dark,...patch})
     if(wx.setNavigationBarColor&&wx.canIUse&&wx.canIUse('setNavigationBarColor'))wx.setNavigationBarColor({frontColor:t.dark?'#ffffff':'#000000',backgroundColor:t.sky,animation:{duration:180,timingFunc:'easeIn'}})
     this.draw()
   },
@@ -324,14 +337,12 @@ Page({
     this.setData({query:'',province:'',searching:true,results:[],searchStatus:''});this.visibility()
   },
   closeSearch(){
-    this._search++;clearTimeout(this._seek)
     if(this._searchCtl)this._searchCtl.cancel();else this._net.cancel('search')
     this.setData({searching:false});this.visibility()
   },
   chooseProvince(e){
     const item=places.provinces[Number(e.currentTarget.dataset.index)]
     if(!item)return
-    this._search++;clearTimeout(this._seek)
     if(this._searchCtl)this._searchCtl.cancel();else this._net.cancel('search')
     this.setData({query:item.name,province:item.name,results:places.domestic.filter(p=>p.province===item.name),searchStatus:'本地取景点 · 清除搜索可返回省份列表'})
   },
@@ -340,7 +351,6 @@ Page({
   onConfirm(){this.searchValue(this.data.query,0)},
   searchValue(v,delay=380){
     const q=String(v||'').slice(0,65).trim()
-    ++this._search
     if(!this._searchCtl){
       // onLoad 完成前或测试直接调用：仍保证本地检索可用。
       const local=q?places.local(q).slice(0,40):[]

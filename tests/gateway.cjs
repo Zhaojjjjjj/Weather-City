@@ -28,7 +28,7 @@ assert.equal(upstream('/unrelated'),null)
   const adapted=qweather.adapt(point,{hours:[{...point,forecastTime:new Date(Date.now()+3600e3).toISOString().slice(0,16)+'Z'}]},{days:[{forecastStartTime:point.validTime,temperatureMax:{value:7},temperatureMin:{value:-4},astro:{sunrise:point.validTime,sunset:point.validTime},daytime:{condition:{code:'400',text:'小雪'}},uvIndexMax:2}]})
   assert.equal(adapted.providerId,'qweather')
   assert.equal(adapted.daily.rows.length,1)
-  assert.equal(weather.decode(adapted)[0].sky,'snow')
+  assert.equal(weather.decode(adapted).points[0].sky,'snow')
   assert.equal(adapted.daily.rows[0].uv,2)
 
   const alertsData={metadata:{attributions:['https://developer.qweather.com/attribution.html']},alerts:[{id:'1',eventType:{name:'大风'},color:{code:'blue'},headline:'x',description:'y'}]}

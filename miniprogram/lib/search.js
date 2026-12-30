@@ -1,5 +1,3 @@
-// 搜索状态机：本地优先；精确命中（中文/拼音/英文/首字母/省市连写）不发网络请求。
-// 在线补充结果只用于本地未精确命中或需要更多城市时；晚到响应按 token 丢弃。
 function localFirst(places,q){
   const raw=String(q||'').trim()
   if(!raw)return []
@@ -24,11 +22,19 @@ function exactHit(places,q){
   if(p.initials===n||normalize(p.en||'')===n)return true
   return (p.aliases||'').split(/\s+/).some(a=>a&&normalize(a)===n)
 }
-// 允许在线请求的条件：非演示、至少 2 字符、非精确命中。
+function ambiguousChinese(places,q,list){
+  if(/[a-zA-Z]/.test(q)||/省|自治区|特别行政区/.test(q))return false
+  const top=list[0]
+  if(!top||!top.province||top.province===top.name)return false
+  if(top.featured)return false
+  const bare=places.normalize(q).replace(/市$/,''),topBare=places.normalize(top.name).replace(/市$/,'')
+  return bare===topBare
+}
 function shouldOnline(places,q,demo){
   const raw=String(q||'').trim()
   if(demo||raw.length<2)return false
-  if(exactHit(places,raw))return false
+  const list=localFirst(places,raw)
+  if(list.length&&exactHit(places,raw))return ambiguousChinese(places,raw,list)
   return true
 }
 function create(places,api){
@@ -44,13 +50,14 @@ function create(places,api){
     const local=localFirst(places,raw)
     const exact=exactHit(places,raw)
     if(!raw)return {results:[],status:'',online:false,done:true}
-    if(local.length&&(api.isDemo()||exact)){
+    const onlineAllowed=shouldOnline(places,raw,api.isDemo())
+    if(local.length&&(api.isDemo()||exact&&!onlineAllowed)){
       return {results:local,status:'本地匹配 · '+local.length+' 个取景点',online:false,done:true}
     }
     const status=api.isDemo()
       ?'演示仅搜索内置取景点，返回当前天气后可联网搜索'
       :raw.length<2?'输入至少两个字搜索更多城市':(local.length?'本地匹配 · 补充在线结果…':'搜索中…')
-    if(!shouldOnline(places,raw,api.isDemo()))return {results:local,status,online:false,done:false}
+    if(!onlineAllowed)return {results:local,status,online:false,done:false}
     const fire=rows=>{
       if(mine!==token)return
       const list=places.merge(raw,rows)

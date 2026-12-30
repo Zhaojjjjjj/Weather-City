@@ -24,11 +24,11 @@ async function main(){
   }
   assert.equal((await get('/health')).ok,true)
   const raw=await get(cn?'/v1/cn-forecast':'/v1/forecast',coords)
-  const pts=weather.decode(raw),dataAt=weather.localStamp(pts[0].time,raw.utc_offset_seconds),now=Date.now()
+  const res=weather.decode(raw),pts=res.points,dataAt=res.dataAt,now=Date.now()
   assert.equal(pts.providerId,cn?weather.PROVIDERS.qweather:weather.PROVIDERS.openMeteo)
-  assert.ok(dataAt!==null&&now-dataAt<7200000&&dataAt-now<=2700000,'current weather data is not recent')
+  assert.ok(dataAt!==null&&now-dataAt<2*3600000+require('../miniprogram/lib/config').hourBucket&&dataAt-now<=2700000,'current weather data is not recent')
   assert.ok(pts.slice(1).some(p=>p.rain),'missing hourly precipitation probabilities')
-  assert.ok(pts.daily.length,'missing daily forecasts')
+  assert.ok(res.daily.length,'missing daily forecasts')
   console.log('PASS weather: current, hourly precipitation, daily forecast')
   if(cn){
     const air=await get('/v1/cn-air',coords),alerts=await get('/v1/cn-alerts',coords)
