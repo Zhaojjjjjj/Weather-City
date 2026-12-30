@@ -1804,7 +1804,7 @@ function buildDays(daily,base){
     const uv=src?src.uv:(daily.uv_index_max||[])[n]
     out.push({date:dayText(time),day:dayLabel(time,base||times[0]),max:round(max),min:round(min),sky,
       code:Number.isInteger(code)?code:-1,label,icon:sky,
-      rain:probability(rain),rainPeriod:(src&&src.rainPeriod)||'',uv:Number.isFinite(uv)?Math.round(uv):'',
+      rain:probability(rain),rainPeriod:probability(rain)?((src&&src.rainPeriod)||'降水概率'):'',uv:Number.isFinite(uv)?Math.round(uv):'',
       sunrise:hourText(rise),sunset:hourText(set)})
   }
   return out
@@ -1940,7 +1940,7 @@ function demo(index) {
   const daily=[0,1,2,3].map((i)=>{
     const code=i===0?m.code:(i===1?2:i===2?([63,73,45,95].includes(m.code)?3:0):1)
     return {date:'01/0'+(1+i),day:['今天','明天','周三','周四'][i],max:String(m.temp+3),min:String(m.temp-5),
-      sky:type(code),code,label:labels[code]||'天气未知',icon:type(code),rain:i===2?'40%':'',uv:i===0?'3':'',
+      sky:type(code),code,label:labels[code]||'天气未知',icon:type(code),rain:i===2?'40%':'',rainPeriod:i===2?'降水概率':'',uv:i===0?'3':'',
       sunrise:'07:05',sunset:'17:20'}
   })
   points[0].sunrise='07:05';points[0].sunset='17:20';points[0].uv='3'

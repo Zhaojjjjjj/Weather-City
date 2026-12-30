@@ -19,9 +19,11 @@ const doc={createElement:t=>new E(t),querySelector:()=>frame,createTextNode:t=>O
 const ctx=vm.createContext({document:doc,window:{location:{search:''},addEventListener(){},requestAnimationFrame(){return 1},cancelAnimationFrame(){},devicePixelRatio:1},queueMicrotask,console,setInterval(){},clearInterval(){},setTimeout,clearTimeout,URL,URLSearchParams,AbortController,fetch:async()=>{throw Error('mock offline')}})
 vm.runInContext(source,ctx)
 const page=vm.runInContext('page',ctx)
+const visibleText=node=>(node.text!=null?node.text:'')+node.children.map(visibleText).join(' ')
 const wait=()=>new Promise(r=>setTimeout(r,1))
 ;(async()=>{
  await wait()
+ assert.ok(!/undefined|NaN/.test(visibleText(frame)),'可见文本无 undefined/NaN')
  assert.ok(frame.find('stage'));assert.equal(page.data.demo,true);assert.equal(page.data.city.name,'上海')
  assert.equal(frame.flat().filter(n=>n.tag==='img'&&!n.src).length,0)
  frame.find('flat-control').click();await wait()

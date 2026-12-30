@@ -89,6 +89,11 @@ function fakeWeather(temp=20,code=0){
     assert.equal(store.cacheHit(partial,p2,weather.PROVIDERS.openMeteo,weather,now+1),partial,'只返回当前天气也能缓存')
     const old=store.storeCache(st,p3,{points:[pts[0]],dataAt:now-119*60000},weather.PROVIDERS.openMeteo,now)
     assert.equal(store.cacheHit(old,p3,weather.PROVIDERS.openMeteo,weather,now+2*60000),null,'获取时间不可掩盖源数据过期')
+    for(let mode=0;mode<weather.modes.length;mode++){
+      const rows=weather.demo(mode).daily
+      const truth=weather.buildDays({time:rows.map(r=>'2026-01-'+r.date.slice(3)),temperature_2m_max:rows.map(r=>Number(r.max)),temperature_2m_min:rows.map(r=>Number(r.min))})
+      for(const key of Object.keys(truth[0]))assert.ok(key in rows[0],'演示日字段与真实同形: '+key)
+    }
   }
   pass('store：最近/收藏 LRU、缓存 provider 隔离、2h 过期、extras 合并不改时间戳')
 
@@ -181,6 +186,15 @@ function fakeWeather(temp=20,code=0){
     assert.equal(opened.p.data.point.time,demoTime);assert.equal(opened.calls.length,0)
     assert.equal(opened.p.data.mapLabel,'特色地标')
     opened.p.onUnload()
+    const live=createPage()
+    live.calls.filter(o=>o.url.includes('/forecast')).at(-1).success({statusCode:200,data:fakeWeather()})
+    await wait(5)
+    live.p.openSearch();live.p.searchValue('Dublin',0)
+    await wait(450)
+    assert.ok(live.calls.some(o=>o.url.includes('geocoding')),'演示外可联网补充搜索')
+    live.p.closeSearch()
+    assert.ok(live.calls.some(o=>o.url.includes('geocoding')&&o.aborted),'关闭搜索中止在途地名请求')
+    live.p.onUnload()
   }
   pass('页面：失败退避 30/60/120s、网络恢复刷新、空气独立、预警未配置不发、精确拼音零请求、收藏与分享')
 
@@ -235,6 +249,32 @@ function fakeWeather(temp=20,code=0){
     Object.assign(conf,{domesticForecast:old.f,domesticAir:old.a,domesticAlerts:old.l})
   }
   pass('国内网关：预报/空气/预警走派生端点，providerId 与显示名分离')
+
+  {
+    const availability=require('../miniprogram/lib/availability')
+    const airOld=weather.parseAir({current:{us_aqi:46,time:'2026-01-01T08:00'},utc_offset_seconds:28800})
+    assert.equal(availability.airFresh({...airOld,receivedAt:Date.now()}),false,'旧空气数据不算新鲜')
+    const airNow=weather.parseAir({current:{us_aqi:46,time:new Date(Date.now()+28800000).toISOString().slice(0,16)},utc_offset_seconds:28800})
+    assert.equal(availability.airFresh({...airNow,receivedAt:Date.now()}),true,'当前空气数据新鲜')
+    const gw=require('../gateway/qweather.cjs')
+    const base=new Date().toISOString()
+    const cap=gw.adapt({validTime:base,condition:{code:'100'},temperature:{value:20}},
+      {hours:Array.from({length:14},(_,i)=>({forecastTime:new Date(Date.now()+(i+1)*3600e3).toISOString(),condition:{code:'101'},temperature:{value:21}}))},{days:[]})
+    assert.equal(cap.hourly.time.length,12,'网关逐时上限12小时')
+    assert.equal(weather.decode(cap).length,13)
+    const conf=require('../miniprogram/lib/config')
+    const old={f:conf.domesticForecast,l:conf.domesticAlerts}
+    conf.domesticForecast='https://api.example.com/v1/cn-forecast';conf.domesticAlerts=''
+    const {p,calls}=createPage()
+    p._net.forecast=()=>Promise.reject(new Error('offline'))
+    p.select(places.domestic.find(x=>x.name==='上海'),false)
+    await wait(5)
+    assert.ok(calls.some(o=>o.url.endsWith('/v1/cn-alerts')),'主天气失败仍独立请求预警')
+    assert.equal(p.data.availability.current.status,'unavailable')
+    p.onUnload()
+    Object.assign(conf,{domesticForecast:old.f,domesticAlerts:old.l})
+  }
+  pass('空气时效按源时间判断；预警不依赖天气成功')
 
   {
     const share=require('../miniprogram/lib/share')

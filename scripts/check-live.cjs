@@ -6,7 +6,7 @@ const place=require('../miniprogram/lib/places').curated[0]
 
 async function main(){
   const [baseUrl,...flags]=process.argv.slice(2)
-  if(!baseUrl||flags.includes('--help')){
+  if(!baseUrl||baseUrl==='--help'||flags.includes('--help')){
     console.log('Usage: node scripts/check-live.cjs https://your-gateway.example [--cn] [--map]')
     return
   }

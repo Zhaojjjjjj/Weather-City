@@ -32,7 +32,7 @@ function adapt(current,hourly,daily){
  }
  const now=convert(current,local(current.validTime))
  if(!now.time||!Number.isFinite(now.temperature_2m))throw Error('Malformed current weather')
- const hours=(hourly.hours||[]).map(h=>convert(h,local(h.forecastTime))).filter(v=>v.time>now.time).sort((a,b)=>a.time.localeCompare(b.time))
+ const hours=(hourly.hours||[]).map(h=>convert(h,local(h.forecastTime))).filter(v=>v.time>now.time).sort((a,b)=>a.time.localeCompare(b.time)).slice(0,12)
  const columns=Object.fromEntries(Object.keys(now).map(k=>[k,hours.map(p=>p[k])]))
  return {provider:'QWeather',providerId:'qweather',attributions:[...new Set([current,hourly,daily].flatMap(r=>r.metadata?.attributions||[]))],utc_offset_seconds:28800,
    current:now,hourly:columns,
