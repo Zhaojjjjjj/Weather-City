@@ -23,4 +23,10 @@ function airFresh(air,now=Date.now()){
     (!Number.isFinite(air.dataAt)||now-air.dataAt<limit&&air.dataAt-now<=15*60000)
 }
 
-module.exports={entry,forecast,airFresh}
+function sourceLabel({demo,active,hourlyStatus,source}){
+  if(demo)return '天气演示'
+  if(active)return hourlyStatus==='cache'?'缓存预报':'逐时预报'
+  return source
+}
+
+module.exports={entry,forecast,airFresh,sourceLabel}

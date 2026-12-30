@@ -2,11 +2,14 @@
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
 const weather=require('../miniprogram/lib/weather')
+const store=require('../miniprogram/lib/store')
 const places=require('../miniprogram/lib/places')
 const tiles=require('../miniprogram/lib/tiles')
 const {model}=require('../miniprogram/lib/geometry')
 const {theme}=require('../miniprogram/lib/tone')
 const {stage}=require('../miniprogram/lib/scene')
+const availability=require('../miniprogram/lib/availability')
+const {expr}=require('../scripts/build-preview.js')
 const render=require('../miniprogram/lib/renderer')
 const fixtures=require('./fixtures.cjs')
 const lib=path.join(__dirname,'../miniprogram')
@@ -21,13 +24,13 @@ test('WMO 代码、日夜、雨雪与异常值',()=>{
   for(const [kind,codes] of Object.entries({clear:[0],partly:[1],cloud:[2],overcast:[3],rain:[51,53,55,56,57,61,63,65,66,67,80,81,82],snow:[71,73,75,77,85,86],storm:[95,96,99],fog:[45,48],unknown:[111,null]})){
     for(const code of codes)assert.equal(weather.type(code),kind)
   }
-  assert.equal(theme(weather.decode(fakeWeather())[0]).dark,true)
+  assert.equal(theme(weather.decode(fakeWeather()).points[0]).dark,true)
   assert.throws(()=>weather.decode({current:{}}))
   assert.throws(()=>weather.decode(fakeWeather(null)))
   assert.equal(weather.windDirection(359),'北风')
 })
 test('当地时间选择与跨午夜预报，高低温跟随日期',()=>{
-  const p=weather.decode(fakeWeather(0,73))
+  const p=weather.decode(fakeWeather(0,73)).points
   assert.equal(p[0].temp,'0')
   assert.equal(p[0].sky,'snow')
   assert.equal(p[0].range,'24° / 12°')
@@ -38,8 +41,34 @@ test('当地时间选择与跨午夜预报，高低温跟随日期',()=>{
 test('日落只在当地落日晚霞时间段改变天空',()=>{
   const w=fakeWeather();Object.assign(w.current,{is_day:1,time:'2026-01-01T17:30'})
   w.daily.sunset=['2026-01-01T17:49'];w.daily.sunrise=['2026-01-01T07:00']
-  assert.equal(theme(weather.decode(w)[0]).kind,'sunset')
-  w.daily.sunset=['2026-01-01T21:00'];assert.equal(theme(weather.decode(w)[0]).kind,'clear')
+  assert.equal(theme(weather.decode(w).points[0]).kind,'sunset')
+  w.daily.sunset=['2026-01-01T21:00'];assert.equal(theme(weather.decode(w).points[0]).kind,'clear')
+})
+test('decode 与 demo 统一返回普通对象结构，demo 走同一解码器',()=>{
+  const res=weather.decode({...fakeWeather(20,1),utc_offset_seconds:28800,attributions:['src A']})
+  assert.equal(Array.isArray(res),false);assert.equal(res.demo,false);assert.equal(res.providerId,'open-meteo')
+  assert.equal(res.attributions,'src A')
+  assert.equal(res.dataAt,Date.parse('2026-01-01T23:30:00Z')-28800000)
+  assert.equal(res.points.length,2);assert.equal(res.daily.length,2);assert.equal(res.points.daily,undefined)
+  assert.equal(res.points[0].title,'现在')
+  for(let i=0;i<weather.modes.length;i++){
+    const d=weather.demo(i)
+    assert.equal(Array.isArray(d),false);assert.equal(d.demo,true);assert.equal(d.providerId,'open-meteo')
+    assert.equal(d.points.length,13);assert.equal(d.daily.length,4);assert.equal(d.points.daily,undefined)
+    assert.equal(d.points[0].title,'现在');assert.equal(d.daily[0].day,'今天');assert.equal(d.daily[1].day,'明天')
+    assert.notEqual(d.daily[2].day,'周三','演示多日标签按真实星期推导，不写死周三周四')
+    assert.ok(d.dataAt>0)
+  }
+  assert.equal(weather.demo(3).points[0].temp,'-2')
+  assert.equal(theme(weather.demo(6).points[0]).kind,'sunset')
+  assert.equal(weather.demo(7).points[0].day,false)
+  assert.equal(store.validPlace,places.valid)
+  assert.equal(availability.sourceLabel({demo:true,active:0,hourlyStatus:'live',source:'当前天气'}),'天气演示')
+  assert.equal(availability.sourceLabel({demo:false,active:1,hourlyStatus:'cache',source:'当前天气'}),'缓存预报')
+  assert.equal(availability.sourceLabel({demo:false,active:0,hourlyStatus:'live',source:'上次缓存'}),'上次缓存')
+  assert.equal(expr('mode === "晴空" ? "晴空" : name'),'d.mode === "晴空" ? "晴空" : d.name')
+  assert.equal(expr(String.raw`'a \' b' + sky`),String.raw`'a \' b' + d.sky`)
+  assert.equal(expr('item.label + foo.bar + weather'),'item.label + d.foo.bar + d.weather')
 })
 test('地名：中文、拼音、英文及同名地区，过滤越界坐标',()=>{
   assert.equal(places.local('shijiazhuang')[0].name,'石家庄')

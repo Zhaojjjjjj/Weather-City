@@ -11,7 +11,7 @@
   <view class="readout">
     <view class="temperature">{{point?point.temp:'–'}}<text class="degree">°</text></view>
     <view class="summary" bindtap="refresh"><text class="condition">{{point?point.label:source}}</text><text class="range">{{point?point.range:notice?'点击重试':'请稍候'}}</text><text class="range" wx:if="{{active&&point&&point.rain}}">降水 {{point.rain}}</text></view>
-    <view class="source" bindtap="refresh"><view class="micro {{demo?'sim':''}}"><view class="beacon"></view>{{demo?'天气演示':active?(availability.hourly.status==='cache'?'缓存预报':'逐时预报'):source}}</view><text class="date">{{point?(demo?'模拟':point.date):''}} {{point?point.clock:''}}</text></view>
+    <view class="source" bindtap="refresh"><view class="micro {{demo?'sim':''}}"><view class="beacon"></view>{{sourceLabel}}</view><text class="date">{{point?(demo?'模拟':point.date):''}} {{point?point.clock:''}}</text></view>
   </view>
   <view class="stage">
     <canvas type="2d" id="scene" class="scene {{searching||showModes||info?'covering':''}}" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="touchEnd" aria-label="微缩城市，拖动旋转，双指缩放"></canvas>

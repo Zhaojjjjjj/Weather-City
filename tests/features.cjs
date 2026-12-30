@@ -69,7 +69,7 @@ function fakeWeather(temp=20,code=0){
     assert.equal(store.isFavorite(st,p1),true)
     const f1=store.toggleFavorite(st,p1,places.restore);assert.equal(f1.added,false)
     assert.equal(store.loadFavorites(st,places.restore).length,0)
-    const now=Date.now(),pts=require('./fixtures.cjs').points(0),daily=pts.daily
+    const now=Date.now(),pts=require('./fixtures.cjs').points(0),res=weather.demo(0),daily=res.daily
     store.storeCache(st,p1,{points:pts,daily,air:null,alerts:[]},weather.PROVIDERS.openMeteo,now,weather)
     const hit=store.cacheHit(store.cacheRecord(st,p1,weather).rec,p1,weather.PROVIDERS.openMeteo,weather,now+1000)
     assert.ok(hit&&hit.daily.length===4)
@@ -98,11 +98,11 @@ function fakeWeather(temp=20,code=0){
     const data={current:cur,hourly:{time:['2026-01-01T11:00'],temperature_2m:[21],weather_code:[61],is_day:[1],wind_speed_10m:[5],relative_humidity_2m:[70]},
       daily:{time:['2026-01-01','2026-01-02','2026-01-03'],weather_code:[3,61,0],temperature_2m_max:[24,22,26],temperature_2m_min:[12,11,13],sunrise:['2026-01-01T07:00','2026-01-02T07:01','2026-01-03T07:02'],sunset:['2026-01-01T17:30','2026-01-02T17:31','2026-01-03T17:32'],precipitation_probability_max:[10,80,0],uv_index_max:[3,1,5]}}
     data.hourly.precipitation_probability=[0]
-    const pts=weather.decode(data)
-    assert.equal(pts.daily.length,3)
-    assert.equal(pts.daily[0].day,'今天');assert.equal(pts.daily[1].day,'明天')
-    assert.deepEqual(pts.daily.map(d=>d.label),['阴','小雨','晴'])
-    assert.equal(pts.daily[1].rain,'80%')
+    const decoded=weather.decode(data),pts=decoded.points
+    assert.equal(decoded.daily.length,3)
+    assert.equal(decoded.daily[0].day,'今天');assert.equal(decoded.daily[1].day,'明天')
+    assert.deepEqual(decoded.daily.map(d=>d.label),['阴','小雨','晴'])
+    assert.equal(decoded.daily[1].rain,'80%')
     assert.equal(pts[0].sunrise,'07:00');assert.equal(pts[0].sunset,'17:30')
     assert.equal(pts[0].providerId,'open-meteo')
     assert.equal(pts[1].rain,'0%','真实零概率不能当成无数据')
@@ -258,7 +258,7 @@ function fakeWeather(temp=20,code=0){
     const cap=gw.adapt({validTime:base,condition:{code:'100'},temperature:{value:20}},
       {hours:Array.from({length:14},(_,i)=>({forecastTime:new Date(Date.now()+(i+1)*3600e3).toISOString(),condition:{code:'101'},temperature:{value:21}}))},{days:[]})
     assert.equal(cap.hourly.time.length,12,'网关逐时上限12小时')
-    assert.equal(weather.decode(cap).length,13)
+    assert.equal(weather.decode(cap).points.length,13)
     const conf=require('../miniprogram/lib/config')
     const old={f:conf.domesticForecast,l:conf.domesticAlerts}
     conf.domesticForecast='https://api.example.com/v1/cn-forecast';conf.domesticAlerts=''

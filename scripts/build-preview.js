@@ -25,7 +25,7 @@ function tokenize(markup){
   if(stack.length!==1)throw Error('WXML unclosed')
   return top
 }
-function expr(raw){return raw.replace(/'[^']*'|[a-zA-Z_$][a-zA-Z_$0-9]*/g,(key,at,s)=>key[0]==="'"||s[at-1]==='.'||['true','false','item','index','null'].includes(key)?key:'d.'+key)}
+function expr(raw){return raw.replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|[a-zA-Z_$][a-zA-Z_$0-9]*/g,(key,at,s)=>key[0]==="'"||key[0]==='"'||s[at-1]==='.'||['true','false','item','index','null'].includes(key)?key:'d.'+key)}
 function bind(s) {
   if(s===true)return 'true'
   return s.split(/(\{\{.*?\}\})/).filter(Boolean).map(x=>x.startsWith('{{')?'('+expr(x.slice(2,-2))+')':q(x)).join('+')||"''"
@@ -41,14 +41,18 @@ function children(p){
     return code
   }).join(',')+']'
 }
-const markup=tokenize(read('pages/home/home.wxml'))
-const style=(read('app.wxss')+'\n'+read('pages/home/home.wxss')).replace(/\bpage\s*\{/g,'body {').replace(/(-?\d*\.?\d+)rpx/g,(_,n)=>'calc('+n+' * var(--u))')
-const icons={}
-for(const f of fs.readdirSync(path.join(mp,'icons')))icons['../../icons/'+f]='data:image/svg+xml;base64,'+Buffer.from(read('icons/'+f)).toString('base64')
-const modules=fs.readdirSync(path.join(mp,'lib')).filter(f=>f.endsWith('.js')).map(f=>'M['+q(f.slice(0,-3))+']=function(module,require){'+read('lib/'+f)+'\n}').join('\n')
-const text='<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>晴屿 · 城市天气交互预览</title><style>'+style+'</style><style>'+fs.readFileSync(path.join(__dirname,'preview.css'),'utf8')+'</style><div id="frame"></div><script>\n'+
-'const M={},cache={},icons='+q(icons)+';\nfunction require(path){const name=path.split("/").pop();if(!cache[name]){const component={exports:{}};cache[name]=component;M[name](component,require)} return cache[name].exports}\n'+modules+'\n'+
-'const tree=d=>'+children(markup)+';\n'+
-fs.readFileSync(path.join(__dirname,'preview-runtime.js'),'utf8')+'\n'+read('pages/home/home.js')+'\nstart();\n</script></html>'
-fs.writeFileSync(path.join(root,'Weather-City-CN-Preview.html'),text)
-console.log('Preview built:',Buffer.byteLength(text),'bytes')
+function build(){
+  const markup=tokenize(read('pages/home/home.wxml'))
+  const style=(read('app.wxss')+'\n'+read('pages/home/home.wxss')).replace(/\bpage\s*\{/g,'body {').replace(/(-?\d*\.?\d+)rpx/g,(_,n)=>'calc('+n+' * var(--u))')
+  const icons={}
+  for(const f of fs.readdirSync(path.join(mp,'icons')))icons['../../icons/'+f]='data:image/svg+xml;base64,'+Buffer.from(read('icons/'+f)).toString('base64')
+  const modules=fs.readdirSync(path.join(mp,'lib')).filter(f=>f.endsWith('.js')).map(f=>'M['+q(f.slice(0,-3))+']=function(module,require){'+read('lib/'+f)+'\n}').join('\n')
+  const text='<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>晴屿 · 城市天气交互预览</title><style>'+style+'</style><style>'+fs.readFileSync(path.join(__dirname,'preview.css'),'utf8')+'</style><div id="frame"></div><script>\n'+
+  'const M={},cache={},icons='+q(icons)+';\nfunction require(path){const name=path.split("/").pop();if(!cache[name]){const component={exports:{}};cache[name]=component;M[name](component,require)} return cache[name].exports}\n'+modules+'\n'+
+  'const tree=d=>'+children(markup)+';\n'+
+  fs.readFileSync(path.join(__dirname,'preview-runtime.js'),'utf8')+'\n'+read('pages/home/home.js')+'\nstart();\n</script></html>'
+  fs.writeFileSync(path.join(root,'Weather-City-CN-Preview.html'),text)
+  console.log('Preview built:',Buffer.byteLength(text),'bytes')
+}
+if(require.main===module)build()
+module.exports={expr,tokenize,build}

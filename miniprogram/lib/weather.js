@@ -74,7 +74,7 @@ function buildDays(daily,base){
   }
   return out
 }
-// 返回逐时点数组，并附加 daily / providerId（数组形态兼容旧调用）。
+// 统一返回 {points, daily, providerId, attributions, dataAt, demo}；points[0] 为当前实况。
 function decode(data) {
   const now=parsePoint(data&&data.current)
   if(!now)throw new Error('天气数据格式不完整')
@@ -111,9 +111,9 @@ function decode(data) {
       p.twilight=p.day&&isDayport(p,rise,set)&&Math.min(Math.abs(mins(p.time)-mins(rise)),Math.abs(mins(p.time)-mins(set)))<48
     }
   })
-  points.daily=buildDays(days,now.time.slice(0,10))
-  points.providerId=providerId
-  return points
+  const daily=buildDays(days,now.time.slice(0,10))
+  const attributions=now.attributions||(Array.isArray(data.attributions)?data.attributions.join('\n'):'')
+  return {points,daily,providerId,attributions,dataAt:localStamp(now.time,data.utc_offset_seconds),demo:false}
 }
 const fields='temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m'
 const hourlyFields=fields+',precipitation_probability'
@@ -190,26 +190,28 @@ const modes=[
 function demo(index) {
   const m=modes[index]||modes[0]
   const hour=index===6?18:m.day?10:21
-  const points=Array.from({length:13},(_,i)=>{
+  const sample=(i,now)=>{
     const h=(hour+i)%24,day=h>=6&&h<19
     const code=i<3?m.code:([63,73,45,95].includes(m.code)?3:i>7?0:2)
     const t=m.temp+Math.round(2*Math.sin(i/2.4))-(day?0:1)+(m.day?0:1)
-    const p=parsePoint({time:'2026-01-'+(hour+i>23?'02':'01')+'T'+('0'+h).slice(-2)+(i?':00':':15'),
+    return {time:'2026-01-0'+(1+Math.floor((hour+i)/24))+'T'+('0'+h).slice(-2)+(now?':15':':00'),
       weather_code:code,is_day:day?1:0,temperature_2m:t,apparent_temperature:t-2,wind_speed_10m:index===5?28:12,
       wind_direction_10m:120,relative_humidity_2m:code>=45?87:54,precipitation:code>=51?2.4:0,
-      precipitation_probability:i?(code>=51?80:code===3?25:0):null})
-    p.title=i?p.clock.slice(0,2)+'时':'示例';p.range=(m.temp+3)+'° / '+(m.temp-5)+'°'
-    p.providerId=PROVIDERS.openMeteo
-    return p
-  })
-  const daily=[0,1,2,3].map((i)=>{
-    const code=i===0?m.code:(i===1?2:i===2?([63,73,45,95].includes(m.code)?3:0):1)
-    return {date:'01/0'+(1+i),day:['今天','明天','周三','周四'][i],max:String(m.temp+3),min:String(m.temp-5),
-      sky:type(code),code,label:labels[code]||'天气未知',icon:type(code),rain:i===2?'40%':'',rainPeriod:i===2?'降水概率':'',uv:i===0?'3':'',
-      sunrise:'07:05',sunset:'17:20'}
-  })
-  points[0].sunrise='07:05';points[0].sunset='17:20';points[0].uv='3'
-  points.daily=daily;points.providerId=PROVIDERS.openMeteo;points.demo=true
-  return points
+      precipitation_probability:now?null:(code>=51?80:code===3?25:0)}
+  }
+  const rows=Array.from({length:13},(_,i)=>sample(i,i===0)),hours=rows.slice(1)
+  const col=k=>hours.map(r=>r[k])
+  const sunset=index===6?'2026-01-01T18:40':'2026-01-01T17:20'
+  const data={current:rows[0],utc_offset_seconds:28800,attributions:[],
+    hourly:{time:col('time'),temperature_2m:col('temperature_2m'),apparent_temperature:col('apparent_temperature'),
+      relative_humidity_2m:col('relative_humidity_2m'),is_day:col('is_day'),precipitation:col('precipitation'),
+      weather_code:col('weather_code'),wind_speed_10m:col('wind_speed_10m'),wind_direction_10m:col('wind_direction_10m'),
+      precipitation_probability:col('precipitation_probability')},
+    daily:{time:['2026-01-01','2026-01-02','2026-01-03','2026-01-04'],
+      weather_code:[m.code,2,[63,73,45,95].includes(m.code)?3:0,1],
+      temperature_2m_max:Array(4).fill(m.temp+3),temperature_2m_min:Array(4).fill(m.temp-5),
+      precipitation_probability_max:[null,null,40,null],uv_index_max:[3,2,2,4],
+      sunrise:['2026-01-01T07:05'],sunset:[sunset]}}
+  return {...decode(data),demo:true}
 }
 module.exports={type,parsePoint,decode,query,modes,demo,windDirection,providerName,providerIdOf,PROVIDERS,aqiInfo,parseAir,parseAlerts,buildDays,localStamp}
