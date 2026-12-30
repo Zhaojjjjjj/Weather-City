@@ -109,10 +109,33 @@ function pngStats(buf){
       ws.addEventListener('error',()=>{clearTimeout(timer);rej(Error('WebSocket 连接失败'))})
     })
     let seq=0
-    const pending=new Map(),pageErrors=[],externalRequests=[]
+    const pending=new Map(),pageErrors=[],externalRequests=[],fulfilled=[]
+    const liveWeather={current:{temperature_2m:-2,weather_code:73,time:'2026-01-01T10:15',is_day:1,wind_speed_10m:12,wind_direction_10m:120,relative_humidity_2m:87,apparent_temperature:-4,precipitation:2.4},
+      hourly:{time:Array.from({length:12},(_,i)=>'2026-01-01T'+String(11+i).padStart(2,'0')+':00'),
+        temperature_2m:Array.from({length:12},(_,i)=>-1+Math.round(Math.sin(i/2))),
+        weather_code:Array.from({length:12},(_,i)=>i<3?73:i>7?0:2),
+        is_day:Array.from({length:12},(_,i)=>i<7?1:0),
+        precipitation_probability:Array.from({length:12},(_,i)=>i<3?80:25),
+        apparent_temperature:Array(12).fill(-4),precipitation:Array(12).fill(2.4),
+        wind_speed_10m:Array(12).fill(12),wind_direction_10m:Array(12).fill(120),relative_humidity_2m:Array(12).fill(87)},
+      daily:{time:['2026-01-01','2026-01-02','2026-01-03','2026-01-04'],weather_code:[73,2,3,1],
+        temperature_2m_max:[1,1,1,1],temperature_2m_min:[-7,-7,-7,-7],
+        sunrise:['2026-01-01T07:05','2026-01-02T07:06','2026-01-03T07:06','2026-01-04T07:07'],
+        sunset:['2026-01-01T17:20','2026-01-02T17:21','2026-01-03T17:22','2026-01-04T17:23'],
+        precipitation_probability_max:[80,20,40,0]}}
+    const liveAir={current:{us_aqi:46,pm2_5:11,time:'2026-01-01T10:00'},utc_offset_seconds:28800}
     ws.addEventListener('message',ev=>{
       const m=JSON.parse(String(ev.data))
       if(m.id){const p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.timer);if(m.error)p.reject(Error(m.error.message));else p.resolve(m.result);return}
+      if(m.method==='Fetch.requestPaused'){
+        const {requestId,request}=m.params,url=request.url
+        const payload=/air-quality/.test(url)?liveAir:liveWeather
+        fulfilled.push(url)
+        send('Fetch.fulfillRequest',{requestId,responseCode:200,
+          responseHeaders:[{name:'Content-Type',value:'application/json'},{name:'Access-Control-Allow-Origin',value:'*'}],
+          body:Buffer.from(JSON.stringify(payload)).toString('base64')}).catch(()=>{})
+        return
+      }
       if(m.method==='Runtime.exceptionThrown'){
         const d=m.params.exceptionDetails
         pageErrors.push((d.exception&&d.exception.description)||d.text||'exception')
@@ -136,7 +159,8 @@ function pngStats(buf){
       return r.result.value
     }
     await send('Page.enable');await send('Runtime.enable');await send('Log.enable');await send('Network.enable')
-    // 离线验收：阻断所有 http(s)；演示模式不应尝试任何外部请求。
+    // 验收网络：天气/空气接口由固定响应代答（无真实外网），其余 http(s) 全部阻断。
+    await send('Fetch.enable',{patterns:[{urlPattern:'https://api.open-meteo.com/*'},{urlPattern:'https://air-quality-api.open-meteo.com/*'}]})
     await send('Network.setBlockedURLs',{urls:['http://*','https://*']})
     await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true})
     await send('Page.navigate',{url:pathToFileURL(preview).href})
@@ -153,7 +177,7 @@ function pngStats(buf){
       return {
         title:document.title,city:(q('.city-text')||{}).textContent||'',
         temp:(q('.temperature')||{}).textContent||'',condition:(q('.condition')||{}).textContent||'',
-        source:src,demo:/天气演示/.test(src),
+        source:src,demo:/演示|模拟/.test(document.body.textContent),
         hours:document.querySelectorAll('.hours .hour').length,
         days:document.querySelectorAll('.days .day').length,
         readings:document.querySelectorAll('.metrics .reading').length,
@@ -161,9 +185,11 @@ function pngStats(buf){
         overflow:document.documentElement.scrollWidth-window.innerWidth,
         badImgs:Array.from(document.querySelectorAll('img')).filter(i=>!i.complete||!i.naturalWidth).length
       }})()`)
-    assert.equal(initial.demo,true,'预览默认演示模式')
+    assert.equal(initial.demo,false,'页面无演示/模拟字样')
+    assert.ok(fulfilled.some(u=>u.includes('/forecast')),'首屏天气来自接口响应')
     assert.ok(initial.city.length>0&&initial.city==='上海','首屏城市 '+initial.city)
-    assert.match(initial.temp,/-?\d+°/,'首屏温度 '+initial.temp)
+    assert.ok(initial.temp.includes('-2'),'首屏温度来自接口 -2°，实际 '+initial.temp)
+    assert.equal(initial.condition,'中雪','现象来自接口 weather_code 73')
     assert.equal(initial.hours,13,'逐时 13 段')
     assert.equal(initial.days,4,'多日预报 4 天')
     assert.ok(initial.readings>=3,'指标行 '+initial.readings)
@@ -181,22 +207,8 @@ function pngStats(buf){
     assert.ok(pixels.unique>=40,'画布颜色过少 '+pixels.unique)
     // 天空由 CSS 渐变承托，画布只绘制太阳/云/粒子/城市；下方城市与粒子应为不透明绘制而非空白。
     assert.ok(pixels.opaque>.3,'画布不透明区域 '+pixels.opaque.toFixed(2))
-    console.log('PASS headless 首屏：演示模式、上海、13 小时、4 天、图标完整、画布已绘制（'+pixels.unique+' 色）')
-
-    // 演示模式切换：下雪
-    await evaluate(`document.querySelector('.flat-control').click()`)
-    await sleep(150)
-    const opt=await evaluate(`(()=>{const o=document.querySelectorAll('.veil .options .option');return {n:o.length,text:o[3]?o[3].textContent:''}})()`)
-    assert.equal(opt.n,8,'演示模式 8 项')
-    assert.ok(opt.text.includes('下雪'),'第 4 项为下雪：'+opt.text)
-    await evaluate(`document.querySelectorAll('.veil .options .option')[3].click()`)
-    await sleep(750)
-    const snow=await evaluate(`(()=>{const q=s=>document.querySelector(s);return {temp:(q('.temperature')||{}).textContent||'',veil:!!q('.veil'),source:(q('.source')||{}).textContent||'',days:document.querySelectorAll('.days .day').length}})()`)
-    assert.notEqual(snow.temp,initial.temp,'下雪后温度变化')
-    assert.ok(/-2°/.test(snow.temp),'下雪演示温度 -2°，实际 '+snow.temp)
-    assert.equal(snow.veil,false,'选择后关闭面板')
-    assert.ok(snow.source.includes('天气演示'))
-    console.log('PASS headless 演示模式切换：面板 8 项，下雪温度 '+snow.temp+'，淡入完成')
+    assert.equal(await evaluate(`!!document.querySelector('.flat-control')`),false,'无天气演示入口')
+    console.log('PASS headless 首屏：真实接口数据、上海、13 小时、4 天、图标完整、画布已绘制（'+pixels.unique+' 色）')
 
     // 搜索：精确拼音命中不发网络，切换城市后写入本地最近
     await evaluate(`document.querySelector('.city').click()`)
@@ -207,7 +219,7 @@ function pngStats(buf){
     await sleep(520)
     const found=await evaluate(`(()=>{const r=document.querySelectorAll('.search-layer .result');return {n:r.length,text:r[0]?r[0].textContent:''}})()`)
     assert.ok(found.n>=1&&found.text.includes('北京'),'精确拼音命中北京：'+found.text)
-    assert.equal(externalRequests.length,0,'精确拼音未发外部请求：'+externalRequests.join(','))
+    assert.equal(externalRequests.filter(u=>u.includes('geocoding')).length,0,'精确拼音未发地名请求')
     await evaluate(`document.querySelector('.search-layer .result').click()`)
     await sleep(400)
     const beijing=await evaluate(`(()=>{const q=s=>document.querySelector(s);let recent=[];try{recent=JSON.parse(localStorage.getItem('preview/city-weather/recent/v1')||'[]')}catch{}return {city:(q('.city-text')||{}).textContent||'',searching:!!q('.search-layer'),recent:recent.map(x=>x&&x.name),temp:(q('.temperature')||{}).textContent||''}})()`)

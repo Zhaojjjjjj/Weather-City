@@ -16,7 +16,19 @@ class E{
 }
 const frame=new E('div')
 const doc={createElement:t=>new E(t),querySelector:()=>frame,createTextNode:t=>Object.assign(new E('#text'),{text:t}),addEventListener(){}}
-const ctx=vm.createContext({document:doc,window:{location:{search:''},addEventListener(){},requestAnimationFrame(){return 1},cancelAnimationFrame(){},devicePixelRatio:1},queueMicrotask,console,setInterval(){},clearInterval(){},setTimeout,clearTimeout,URL,URLSearchParams,AbortController,fetch:async()=>{throw Error('mock offline')}})
+const requests=[]
+function fakeWeather(){
+  return {current:{temperature_2m:21,weather_code:73,time:'2026-01-01T10:15',is_day:1,wind_speed_10m:12,wind_direction_10m:120,relative_humidity_2m:87,apparent_temperature:19},
+    hourly:{time:['2026-01-01T11:00','2026-01-01T12:00','2026-01-01T13:00'],temperature_2m:[22,23,24],weather_code:[73,2,0],is_day:[1,1,1],precipitation_probability:[80,25,0]},
+    daily:{time:['2026-01-01','2026-01-02'],weather_code:[73,2],temperature_2m_max:[24,22],temperature_2m_min:[12,10],sunrise:['2026-01-01T07:05','2026-01-02T07:06'],sunset:['2026-01-01T17:20','2026-01-02T17:21'],precipitation_probability_max:[80,20]}}
+}
+const fetchMock=async url=>{
+  requests.push(String(url))
+  if(String(url).includes('/forecast'))return {status:200,json:async()=>fakeWeather(),arrayBuffer:async()=>new ArrayBuffer(0)}
+  if(String(url).includes('air-quality'))return {status:200,json:async()=>({current:{us_aqi:46,pm2_5:11,time:'2026-01-01T10:00'},utc_offset_seconds:28800}),arrayBuffer:async()=>new ArrayBuffer(0)}
+  throw Error('mock offline: '+url)
+}
+const ctx=vm.createContext({document:doc,window:{location:{search:''},addEventListener(){},requestAnimationFrame(){return 1},cancelAnimationFrame(){},devicePixelRatio:1},queueMicrotask,console,setInterval(){},clearInterval(){},setTimeout,clearTimeout,URL,URLSearchParams,AbortController,fetch:fetchMock})
 vm.runInContext(source,ctx)
 const page=vm.runInContext('page',ctx)
 const visibleText=node=>(node.text!=null?node.text:'')+node.children.map(visibleText).join(' ')
@@ -24,12 +36,12 @@ const wait=()=>new Promise(r=>setTimeout(r,1))
 ;(async()=>{
  await wait()
  assert.ok(!/undefined|NaN/.test(visibleText(frame)),'可见文本无 undefined/NaN')
- assert.ok(frame.find('stage'));assert.equal(page.data.demo,true);assert.equal(page.data.city.name,'上海')
+ assert.ok(frame.find('stage'));assert.equal(page.data.city.name,'上海')
+ await wait();await wait()
+ assert.ok(requests.some(u=>u.includes('/forecast')),'预览首屏请求真实天气接口')
+ assert.equal(page.data.point.temp,'21');assert.equal(page.data.point.sky,'snow')
  assert.equal(frame.flat().filter(n=>n.tag==='img'&&!n.src).length,0)
- frame.find('flat-control').click();await wait()
- assert.ok(frame.find('options'))
- frame.flat().filter(n=>n.dataset.tap==='modeTap')[3].click();await wait()
- assert.equal(page.data.point.sky,'snow')
+ assert.ok(!frame.find('flat-control')||!/演示/.test(visibleText(frame)),'界面无演示入口')
  frame.find('city').click();await wait();assert.ok(frame.find('input'))
  frame.find('input').oninput({target:{value:'巴黎'}});await wait()
  frame.find('result').click();await wait();assert.equal(page.data.city.name,'巴黎')
@@ -37,5 +49,5 @@ const wait=()=>new Promise(r=>setTimeout(r,1))
  assert.ok(frame.find('h-rain'));assert.equal(page.data.mapLabel,'特色地标')
  frame.find('map-tag').click();await wait();assert.equal(page.data.info,true)
  page.onUnload()
- console.log('PASS HTML preview DOM simulation: start, icons, snow, search, switch city, hourly selection, info')
+ console.log('PASS HTML preview DOM simulation: live fetch start, icons, search, switch city, hourly selection, info')
 })().catch(e=>{console.error(e);process.exitCode=1})

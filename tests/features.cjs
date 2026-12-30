@@ -69,7 +69,7 @@ function fakeWeather(temp=20,code=0){
     assert.equal(store.isFavorite(st,p1),true)
     const f1=store.toggleFavorite(st,p1,places.restore);assert.equal(f1.added,false)
     assert.equal(store.loadFavorites(st,places.restore).length,0)
-    const now=Date.now(),pts=weather.demo(0),daily=pts.daily
+    const now=Date.now(),pts=require('./fixtures.cjs').points(0),daily=pts.daily
     store.storeCache(st,p1,{points:pts,daily,air:null,alerts:[]},weather.PROVIDERS.openMeteo,now,weather)
     const hit=store.cacheHit(store.cacheRecord(st,p1,weather).rec,p1,weather.PROVIDERS.openMeteo,weather,now+1000)
     assert.ok(hit&&hit.daily.length===4)
@@ -89,11 +89,6 @@ function fakeWeather(temp=20,code=0){
     assert.equal(store.cacheHit(partial,p2,weather.PROVIDERS.openMeteo,weather,now+1),partial,'只返回当前天气也能缓存')
     const old=store.storeCache(st,p3,{points:[pts[0]],dataAt:now-119*60000},weather.PROVIDERS.openMeteo,now)
     assert.equal(store.cacheHit(old,p3,weather.PROVIDERS.openMeteo,weather,now+2*60000),null,'获取时间不可掩盖源数据过期')
-    for(let mode=0;mode<weather.modes.length;mode++){
-      const rows=weather.demo(mode).daily
-      const truth=weather.buildDays({time:rows.map(r=>'2026-01-'+r.date.slice(3)),temperature_2m_max:rows.map(r=>Number(r.max)),temperature_2m_min:rows.map(r=>Number(r.min))})
-      for(const key of Object.keys(truth[0]))assert.ok(key in rows[0],'演示日字段与真实同形: '+key)
-    }
   }
   pass('store：最近/收藏 LRU、缓存 provider 隔离、2h 过期、extras 合并不改时间戳')
 
@@ -176,15 +171,17 @@ function fakeWeather(temp=20,code=0){
     p.toggleFavorite();assert.equal(p.data.isFavorite,true);assert.equal(p.data.favorites.length,1)
     const share=p.onShareAppMessage();assert.ok(share.title.includes('上海'))
     p.toggleFavorite();assert.equal(p.data.isFavorite,false)
-    p.modeTap({currentTarget:{dataset:{index:3}}});p.pick(2)
-    const demoTime=p.data.point.time
-    const demoShare=p.onShareTimeline()
-    assert.match(demoShare.title,/演示/)
+    p.chooseHour({currentTarget:{dataset:{index:1}}})
+    const hourTime=p.data.point.time
+    const hourShare=p.onShareTimeline()
+    assert.match(hourShare.title,/预报/)
     p.onUnload()
-    const opened=createPage(Object.fromEntries(new URLSearchParams(demoShare.query)))
-    assert.equal(opened.p.data.city.id,'p0');assert.equal(opened.p.data.mode,3)
-    assert.equal(opened.p.data.point.time,demoTime);assert.equal(opened.calls.length,0)
-    assert.equal(opened.p.data.mapLabel,'特色地标')
+    const opened=createPage(Object.fromEntries(new URLSearchParams(hourShare.query)))
+    assert.equal(opened.p.data.city.id,'p0')
+    opened.calls.filter(o=>o.url.includes('/forecast')).at(-1).success({statusCode:200,data:fakeWeather()})
+    await wait(5)
+    assert.equal(opened.p.data.point.time,hourTime,'分享时段在重新取数后仍被选中')
+    assert.ok(opened.calls.some(o=>o.url.includes('/forecast')),'分享打开必须取真实数据')
     opened.p.onUnload()
     const live=createPage()
     live.calls.filter(o=>o.url.includes('/forecast')).at(-1).success({statusCode:200,data:fakeWeather()})

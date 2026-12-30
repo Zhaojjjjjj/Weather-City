@@ -34,7 +34,7 @@ pass('同音区分、省市连查、国内去重与海外兼容')
 let full=0,fast=0
 for(const n of ['上海','广州','北京','重庆','苏州','天津','哈尔滨','青岛','成都','石家庄']){
  const city=places.local(n)[0],m=model(city,null)
- const a=ctx(),b=ctx(),w=wxweather.demo(7)[0]
+ const a=ctx(),b=ctx(),w=require('./fixtures.cjs').points(7)[0]
  stage(a,390,300,m,w,.56,1,false);stage(b,390,300,m,w,.56,1,true)
  full+=a.count;fast+=b.count
  assert.ok(b.count<a.count);assert.equal(a.depth+b.depth,0)
@@ -50,16 +50,16 @@ function advance(delta=16.667){
 }
 function make(){const layer=ctx();return {getContext:()=>layer}}
 const engine=renderer.create({getContext:()=>c,requestAnimationFrame:f=>{const i=++serial;jobs.set(i,f);return i},cancelAnimationFrame:id=>jobs.delete(id)},390,300,3,make)
-engine.update(places.hot[0],wxweather.demo(0)[0],null);engine.start()
+engine.update(places.hot[0],require('./fixtures.cjs').points(0)[0],null);engine.start()
 for(let i=0;i<60;i++)advance()
 assert.equal(engine.stats().modelFrames,1);assert.equal(engine.stats().frames,60)
 pass('模拟 60 Hz 的 60 帧静止晴景：城市底图仅绘制 1 次，无并发帧循环')
-engine.update(places.hot[0],wxweather.demo(3)[0],null)
+engine.update(places.hot[0],require('./fixtures.cjs').points(3)[0],null)
 assert.equal(engine.stats().fade,520);advance()
 assert.ok(engine.stats().fade>0&&engine.stats().fade<520)
 for(let i=0;i<33;i++)advance()
 assert.equal(engine.stats().fade,0);assert.equal(engine.stats().modelFrames,2)
-engine.update(places.hot[3],wxweather.demo(5)[0],null)
+engine.update(places.hot[3],require('./fixtures.cjs').points(5)[0],null)
 assert.equal(engine.stats().fade,360)
 pass('天气和城市切换淡入淡出，逐帧计时，单次天气切换仅新增一次底图绘制')
 engine.beginGesture()
@@ -82,7 +82,7 @@ engine.destroy();assert.equal(jobs.size,0)
 pass('持续慢帧触发降载，暂停、后台、恢复与销毁不跳时间')
 {
  const e2=renderer.create({getContext:()=>ctx(),requestAnimationFrame:f=>{const i=++serial;jobs.set(i,f);return i},cancelAnimationFrame:id=>jobs.delete(id)},390,300,2,make)
- e2.update(places.hot[0],wxweather.demo(0)[0],null);e2.start()
+ e2.update(places.hot[0],require('./fixtures.cjs').points(0)[0],null);e2.start()
  for(let i=0;i<20;i++)advance()
  assert.equal(e2.stats().idle,false)
  for(let i=0;i<310;i++)advance()

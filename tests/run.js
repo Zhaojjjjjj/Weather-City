@@ -8,6 +8,7 @@ const {model}=require('../miniprogram/lib/geometry')
 const {theme}=require('../miniprogram/lib/tone')
 const {stage}=require('../miniprogram/lib/scene')
 const render=require('../miniprogram/lib/renderer')
+const fixtures=require('./fixtures.cjs')
 const lib=path.join(__dirname,'../miniprogram')
 const tests=[]
 const test=(label,run)=>tests.push([label,run])
@@ -90,9 +91,9 @@ function context(){
  return ctx
 }
 test('全部内置城市与八种天气，画布指令无 NaN 且状态栈平衡',()=>{
- const c=context(), modes=weather.modes
+ const c=context()
  places.curated.forEach((p,i)=>{
-  const weatherPoint=weather.demo(i%modes.length)[0]
+  const weatherPoint=fixtures.points(i%fixtures.scenes.length)[0]
   const frame=model(p,null)
   assert.ok(frame.objects.length>10)
   stage(c,390,300,frame,weatherPoint,i*.73,.95)
@@ -101,7 +102,7 @@ test('全部内置城市与八种天气，画布指令无 NaN 且状态栈平衡
   assert.equal(c.balance(),0)
  })
  const parsed=tiles.decode(fixture(),{x:-50,y:-50,scale:100,meters:1000,box:[-50,-50,50,50]})
- stage(c,390,300,model(places.curated[0],parsed),weather.demo(0)[0],.6,1)
+ stage(c,390,300,model(places.curated[0],parsed),fixtures.points(0)[0],.6,1)
  assert.ok(c.count()>30000)
 })
 test('页面静态检查：所有绑定可用、图标齐备、工程 JSON 正常',()=>{
@@ -113,7 +114,7 @@ test('页面静态检查：所有绑定可用、图标齐备、工程 JSON 正�
  require('../miniprogram/pages/home/home')
  for(const [,handler] of source.matchAll(/(?:bind|catch)[a-z]+="(\w+)"/g))assert.equal(typeof p[handler],'function',handler)
  for(const [,file] of source.matchAll(/icons\/([\w-]+).svg/g))assert.ok(fs.existsSync(path.join(lib,'icons',file+'.svg')))
- for(let j=0;j<weather.modes.length;j++)for(const q of weather.demo(j))assert.ok(fs.existsSync(path.join(lib,'icons',q.icon+'.svg')))
+ for(let j=0;j<fixtures.scenes.length;j++)for(const q of fixtures.points(j))assert.ok(fs.existsSync(path.join(lib,'icons',q.icon+'.svg')))
 })
 function createPage() {
  let p,store={},calls=[]
@@ -128,7 +129,7 @@ function createPage() {
  require('../miniprogram/pages/home/home');p.onLoad()
  return {p,calls,store}
 }
-test('切换城市时丢弃已取消的旧天气，演示不污染天气缓存',async()=>{
+test('切换城市时丢弃已取消的旧天气，同城重选走缓存',async()=>{
  const {p,calls}=createPage()
  const forecasts=()=>calls.filter(o=>o.url.includes('/forecast'))
  p.select(places.curated[14],false)
@@ -138,8 +139,7 @@ test('切换城市时丢弃已取消的旧天气，演示不污染天气缓存',
  f[0].success({statusCode:200,data:fakeWeather(30,0)})
  await wait()
  assert.equal(p.data.city.name,'巴黎');assert.equal(p.data.point.temp,'17');assert.equal(p.data.point.sky,'rain')
- p.modeTap({currentTarget:{dataset:{index:3}}});assert.equal(p.data.point.sky,'snow');assert.equal(p.data.demo,true)
- p.select(places.curated[14],false);assert.equal(p.data.point.temp,'17');assert.equal(p.data.demo,false);assert.equal(forecasts().length,2)
+ p.select(places.curated[14]);assert.equal(p.data.point.temp,'17');assert.equal(forecasts().length,2,'新鲜缓存命中不发新请求')
  p.refresh();forecasts().at(-1).fail({errMsg:'test'})
  await wait();assert.equal(p.data.source,'上次缓存')
  p.onUnload()
@@ -168,7 +168,7 @@ test('暂停、销毁、恢复与无离屏画布降级',()=>{
  let next=null,count=0
  const canvas={getContext:()=>c,requestAnimationFrame:cb=>{next=cb;return ++count},cancelAnimationFrame:()=>{next=null}}
  const r=render.create(canvas,390,300,2,()=>{throw Error('no offscreen')})
- r.update(places.curated[0],weather.demo(2)[0],null);r.start()
+ r.update(places.curated[0],fixtures.points(2)[0],null);r.start()
  next();assert.ok(c.count()>100)
  r.pause(true);r.rotate(.5);r.magnify(1.3);r.reset();next()
  r.pause(false);r.stop();assert.equal(next,null)
