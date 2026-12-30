@@ -14,6 +14,7 @@ module.exports = {
   liveMap: true,
   fresh: 10 * 60 * 1000,
   stale: 2 * 60 * 60 * 1000,
+  hourBucket: 60 * 60 * 1000,
   // 仅供构建离线可视演示的脚本覆盖。微信小程序打开时默认查询在线天气。
   startInDemo: false
 }

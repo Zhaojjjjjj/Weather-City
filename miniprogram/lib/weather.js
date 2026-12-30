@@ -74,7 +74,6 @@ function buildDays(daily,base){
   }
   return out
 }
-// 统一返回 {points, daily, providerId, attributions, dataAt, demo}；points[0] 为当前实况。
 function decode(data) {
   const now=parsePoint(data&&data.current)
   if(!now)throw new Error('天气数据格式不完整')
@@ -140,17 +139,19 @@ function aqiInfo(aqi){
 }
 function parseAir(data){
   if(!data||typeof data!=='object')return null
-  let raw=null,pm=null,primary=''
+  let raw=null,pm=null,primary='',dataAt=null,time=''
   if(data.current&&typeof data.current==='object'){
     raw=Number.isFinite(data.current.us_aqi)?data.current.us_aqi:null
     pm=Number.isFinite(data.current.pm2_5)?Math.round(data.current.pm2_5):null
+    dataAt=localStamp(data.current.time,data.utc_offset_seconds);time=data.current.time||''
   }else if(data.aqi!=null){
     raw=Number(data.aqi);pm=Number.isFinite(data.pm25)?Math.round(data.pm25):null;primary=String(data.primary||'')
+    if(Number.isFinite(data.fetchedAt)){dataAt=data.fetchedAt;time=new Date(data.fetchedAt+28800000).toISOString().slice(0,16)}
   }
   const info=aqiInfo(raw)
   if(!info)return null
   return {aqi:info.aqi,label:info.label,tone:info.tone,pm25:pm,primary,providerId:providerIdOf(data),
-    dataAt:localStamp(data.current&&data.current.time,data.utc_offset_seconds),time:data.current&&data.current.time||'',
+    dataAt,time,
     credits:Array.isArray(data.attributions)?data.attributions.join('\n'):''}
 }
 // 预警：QWeather v1 alerts 结构（Open-Meteo 无预警数据）。统一成有限字段；未知颜色归为蓝。

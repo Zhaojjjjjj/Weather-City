@@ -25,7 +25,7 @@ const curated = [
  ['多伦多','Toronto','加拿大',43.6426,-79.3871,'tower','加拿大国家电视塔','toronto'],
  ['台北','Taipei','中国台湾',25.0339,121.5645,'spire','信义区','taipei 臺北'],
  ['札幌','Sapporo','日本',43.0619,141.3545,'tokyo','大通公园','sapporo 札幌市']
-].map((a,i)=>({id:'p'+i,name:a[0],en:a[1],country:a[2],lat:a[3],lon:a[4],style:a[5],spot:a[6],aliases:a[7]}))
+].map((a,i)=>({id:'p'+i,name:a[0],en:a[1],country:a[2],lat:a[3],lon:a[4],style:a[5],spot:a[6],aliases:a[7],featured:true}))
 
 require('./china')(curated)
 const byId=new Map(curated.map(x=>[x.id,x]))

@@ -2,10 +2,7 @@ const {curated,valid}=require('./places')
 const {modes}=require('./weather')
 
 function read(query={}){
-  const get=k=>{
-    const value=typeof query?.[k]==='string'?query[k]:''
-    try{return decodeURIComponent(value)}catch{return value}
-  }
+  const get=k=>typeof query?.[k]==='string'?query[k]:''
   const id=get('city')
   let place=curated.find(p=>p.id===id)
   if(!place&&/^geo\d{1,16}$/.test(id)){
@@ -17,9 +14,9 @@ function read(query={}){
       if(valid(candidate))place=candidate
     }
   }
-  const time=get('time'),mode=get('mode')
+  const time=get('time'),mode=get('mode'),demo=!!place&&get('demo')==='1'
   return {place,time:place&&/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(time)?time:'',
-    mode:place&&/^\d$/.test(mode)&&Number(mode)<modes.length?Number(mode):null}
+    demo,mode:demo&&/^\d$/.test(mode)&&Number(mode)<modes.length?Number(mode):null}
 }
 
 function write(place,point,active,demo,mode,cached){
@@ -29,7 +26,7 @@ function write(place,point,active,demo,mode,cached){
   const args={city:place.id}
   if(/^geo\d{1,16}$/.test(place.id))Object.assign(args,{name:place.name,lat:place.lat,lon:place.lon,country:place.country||'',cc:place.countryCode||''})
   if((active||demo)&&point)args.time=point.time
-  if(demo)args.mode=mode
+  if(demo){args.demo=1;args.mode=mode}
   return {title,query:Object.entries(args).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&')}
 }
 

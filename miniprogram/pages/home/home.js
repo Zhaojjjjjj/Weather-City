@@ -46,7 +46,7 @@ Page({
     const incoming=share.read(options)
     this._mode=incoming.mode??0
     this._hourTime=incoming.time||''
-    this.select(incoming.place||recent[0]||places.curated[0],incoming.place?incoming.mode!==null:!!conf.startInDemo)
+    this.select(incoming.place||recent[0]||places.curated[0],incoming.place?incoming.demo:!!conf.startInDemo)
     this._searchCtl=search.create(places,{
       isDemo:()=>this.data.demo,
       search:q=>this._net.search(q),
@@ -226,7 +226,17 @@ Page({
       this.setAvailability('alerts',availability.entry(items.length?'live':'empty',provider,Date.now(),items[0]?.issuedAt,'',credits))
     }).catch(()=>{
       if(serial!==this._epoch)return
-      this._alertsPending=false;this.setData({alerts:[],showAlert:-1})
+      this._alertsPending=false
+      const prev=this.data.availability.alerts,now=Date.now()
+      const fresh=keep&&prev.receivedAt!==null&&now-prev.receivedAt<ALERT_MAX_AGE
+      const visible=fresh?this.data.alerts.filter(a=>a.expiresAt===null||a.expiresAt>now):[]
+      if(visible.length){
+        const opened=visible[this.data.showAlert]?.id
+        this.setData({alerts:visible,showAlert:visible.findIndex(a=>a.id===opened)})
+        this.setAvailability('alerts',availability.entry('cache',provider,prev.receivedAt,prev.dataAt,'',prev.credits))
+        return
+      }
+      this.setData({alerts:[],showAlert:-1})
       this.setAvailability('alerts',availability.entry('unavailable',provider))
     })
   },
@@ -241,10 +251,14 @@ Page({
     const alerts=this.data.availability.alerts
     const items=this.data.alerts.filter(a=>a.expiresAt===null||a.expiresAt>now)
     const expired=alerts.receivedAt!==null&&now-alerts.receivedAt>=ALERT_MAX_AGE
-    if(expired||items.length!==this.data.alerts.length){
-      const visible=expired?[]:items
-      this.setData({alerts:visible,showAlert:-1})
-      if(!visible.length)this.setAvailability('alerts',availability.entry('unavailable',weather.PROVIDERS.qweather))
+    if(expired){
+      this.setData({alerts:[],showAlert:-1})
+      this.setAvailability('alerts',availability.entry('unavailable',weather.PROVIDERS.qweather))
+      return
+    }
+    if(items.length!==this.data.alerts.length){
+      this.setData({alerts:items,showAlert:-1})
+      if(!items.length)this.setAvailability('alerts',availability.entry('unavailable',weather.PROVIDERS.qweather))
     }
   },
   scheduleRetry(serial){

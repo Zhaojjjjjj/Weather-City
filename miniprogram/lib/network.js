@@ -52,7 +52,7 @@ function create(){
     if(cn&&data&&data.providerId!==PROVIDERS.qweather&&data.provider!=='QWeather')throw Error('Unexpected weather provider')
     if(cn&&data&&data.providerId===PROVIDERS.qweather&&!data.current)throw Error('天气数据格式不完整')
     const result=decode(data),dataAt=result.dataAt
-    if(Number.isFinite(data.utc_offset_seconds)&&(dataAt===null||Date.now()-dataAt>=conf.stale||dataAt-Date.now()>45*60000))throw Error('stale weather')
+    if(Number.isFinite(data.utc_offset_seconds)&&(dataAt===null||Date.now()-dataAt>=conf.stale+conf.hourBucket||dataAt-Date.now()>45*60000))throw Error('stale weather')
     return result
   }
   // 空气质量：独立降级，失败不影响主天气。

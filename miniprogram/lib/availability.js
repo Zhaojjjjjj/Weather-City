@@ -20,7 +20,7 @@ function forecast(status,providerId,record){
 function airFresh(air,now=Date.now()){
   const limit=60*60*1000
   return air&&Number.isFinite(air.receivedAt)&&now>=air.receivedAt&&now-air.receivedAt<limit&&
-    (!Number.isFinite(air.dataAt)||now-air.dataAt<limit&&air.dataAt-now<=15*60000)
+    (!Number.isFinite(air.dataAt)||now-air.dataAt<limit+require('./config').hourBucket&&air.dataAt-now<=15*60000)
 }
 
 function sourceLabel({demo,active,hourlyStatus,source}){

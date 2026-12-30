@@ -1,5 +1,3 @@
-// Preview bridge. Default opens demo so the local file works offline; ?previewLive=1 starts live.
-// Native mini program keeps config.startInDemo=false.
 const previewLive=new URLSearchParams(window.location.search).get('previewLive')==='1'
 require('config').startInDemo=!previewLive
 let page,frame=document.querySelector('#frame'),queued=false,ready=false

@@ -162,7 +162,6 @@ function pngStats(buf){
       return r.result.value
     }
     await send('Page.enable');await send('Runtime.enable');await send('Log.enable');await send('Network.enable')
-    // 验收网络：由 Fetch 域统一拦截所有 http(s)。仅模拟天气/空气接口代答，其余一律失败并记入 externalRequests。
     await send('Fetch.enable',{patterns:[{urlPattern:'http://*'},{urlPattern:'https://*'}]})
     await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true})
     await send('Page.navigate',{url:pathToFileURL(preview).href})
@@ -200,7 +199,6 @@ function pngStats(buf){
     assert.equal(initial.badImgs,0,'图标全部加载')
     assert.ok(await evaluate(`!!document.querySelector('.flat-control')`),'演示入口可见')
 
-    // 演示模式切换下雪
     await evaluate(`document.querySelector('.flat-control').click()`)
     await sleep(150)
     await evaluate(`document.querySelectorAll('.veil .options .option')[3].click()`)
@@ -211,7 +209,6 @@ function pngStats(buf){
     assert.ok(snow.source.includes('天气演示'))
     assert.deepEqual(externalRequests,[],'演示流程零外部请求')
 
-    // 演示下点返回当前天气：进入在线，请求被 Fetch 代答
     await evaluate(`Array.from(document.querySelectorAll('.link')).find(el=>el.textContent.includes('返回当前天气')).click()`)
     await sleep(500)
     const liveNow=await evaluate(`(()=>({temp:document.querySelector('.temperature').textContent,cond:document.querySelector('.condition').textContent,hours:document.querySelectorAll('.hours .hour').length,hasDemo:/演示/.test(document.querySelector('.source').textContent)}))()`)
@@ -220,7 +217,6 @@ function pngStats(buf){
     assert.equal(liveNow.hasDemo,false,'在线来源不标演示')
     console.log('PASS headless 首屏与模式切换：离线演示上海、下雪 -2°、返回当前天气由接口代答')
 
-    // 搜索：精确拼音命中不发地名网络请求，切换城市后写入本地最近
     await evaluate(`document.querySelector('.city').click()`)
     await sleep(180)
     const chips=await evaluate(`document.querySelectorAll('.search-layer .tags .chip').length`)
@@ -269,7 +265,6 @@ function pngStats(buf){
     await sleep(120)
     console.log('PASS headless 互动：收藏星标与收藏列表、逐时选择、暂停/继续')
 
-    // 截图验收：390x844 @2x = 780x1688，颜色与亮度非空，且保存供人工查看
     const shot=await send('Page.captureScreenshot',{format:'png',fromSurface:true})
     const png=Buffer.from(shot.data,'base64')
     if(process.env.BROWSER_SHOT)fs.writeFileSync(process.env.BROWSER_SHOT,png)
@@ -279,7 +274,6 @@ function pngStats(buf){
     assert.ok(stats.brightness>8&&stats.brightness<250,'截图亮度异常 '+stats.brightness.toFixed(1))
     console.log('PASS headless 截图：'+stats.w+'x'+stats.h+'，'+stats.bytes+' 字节，'+stats.unique+' 色，平均亮度 '+stats.brightness.toFixed(1))
 
-    // 分享深链
     const linked=pathToFileURL(preview)
     linked.search='city=p1&time=2026-01-01T12%3A00'
     await send('Page.navigate',{url:linked.href})

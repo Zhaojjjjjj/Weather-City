@@ -87,8 +87,8 @@ function fakeWeather(temp=20,code=0){
     assert.equal(store.cacheHit(touched,p1,weather.PROVIDERS.openMeteo,weather,now+store.STALE),null)
     const partial=store.storeCache(st,p2,{points:[pts[0]]},weather.PROVIDERS.openMeteo,now)
     assert.equal(store.cacheHit(partial,p2,weather.PROVIDERS.openMeteo,weather,now+1),partial,'只返回当前天气也能缓存')
-    const old=store.storeCache(st,p3,{points:[pts[0]],dataAt:now-119*60000},weather.PROVIDERS.openMeteo,now)
-    assert.equal(store.cacheHit(old,p3,weather.PROVIDERS.openMeteo,weather,now+2*60000),null,'获取时间不可掩盖源数据过期')
+    const old=store.storeCache(st,p3,{points:[pts[0]],dataAt:now-185*60000},weather.PROVIDERS.openMeteo,now)
+    assert.equal(store.cacheHit(old,p3,weather.PROVIDERS.openMeteo,weather,now+60*60000),null,'获取时间不可掩盖源数据过期（超过 1h 整点容差 + 2h 寿命）')
   }
   pass('store：最近/收藏 LRU、缓存 provider 隔离、2h 过期、extras 合并不改时间戳')
 

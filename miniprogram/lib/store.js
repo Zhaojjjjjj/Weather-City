@@ -2,7 +2,7 @@
 // v1 曾在读取时覆盖获取时间，无法可靠迁移其天气缓存。收藏和历史键不变。
 const RECENT='city-weather/recent/v1', FAVORITES='city-weather/favorites/v1', CACHE='city-weather/weather/v2'
 const RECENT_MAX=6, CACHE_MAX=8, FAVORITES_MAX=12
-const STALE=require('./config').stale
+const conf=require('./config'),STALE=conf.stale
 function read(store,key){try{const v=store.get(key);return v==null?null:v}catch(e){return null}}
 function write(store,key,v){try{store.set(key,v);return true}catch(e){return false}}
 const validPlace=require('./places').valid
@@ -51,7 +51,7 @@ function cacheHit(rec,p,providerId,weather,now=Date.now()){
   if(!pointsValid(rec.points,weather))return null
   const age=now-rec.time
   if(!Number.isFinite(age)||age<0||age>=STALE)return null
-  if(Number.isFinite(rec.dataAt)&&now-rec.dataAt>=STALE)return null
+  if(Number.isFinite(rec.dataAt)&&now-rec.dataAt>=STALE+conf.hourBucket)return null
   return rec
 }
 function touchHit(store,p,rec){
