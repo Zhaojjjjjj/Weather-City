@@ -60,31 +60,46 @@ function drawDome(g){
 }
 
 function drawSail(g){
-  const {t,prism,box,sky,shade,white,silver,steel}=g
-  for(let j=0;j<2;j++)for(let i=0;i<4;i++){
-    const X=(i-1.5)*5,Y=j*6-3,H=(j?20:26)+(i===1||i===2?7:1)
-    prism(rect(X,Y,4.4,4.4),rect(X-.07*X,Y-2,4,3.7),0,H,sky,shade,white,true,true)
+  const {t,prism,box,sky,shade,white,silver,steel,rod}=g
+  box(0,0,23,13,0,2,silver,steel,white,false,true)
+  for(let j=0;j<2;j++)for(let i=3;i>=0;i--){
+    const X=(i-1.5)*5.4,Y=j*6-3,H=(j?17:27)+[0,8,6,1][i]
+    const top=X*.88
+    prism(rect(X,Y,4.3,4.2),rect(top,Y-2,3.6,3.5),2,H,sky,shade,white,true,true)
+    for(const sign of [-1,1])rod([X+sign*2.13,Y+2.1,2],[top+sign*1.8,Y-.25,H],silver,.2)
   }
-  box(0,-3,22,4.6,24,26,silver,steel,t.dark?t.lamp:white,true,true)
+  box(0,-5,23,4.6,24,26,silver,steel,t.dark?t.lamp:white,true,true)
+  for(let x=-11;x<=11;x+=1.1)rod([x,-2.7,24],[x,-2.7,26],t.dark?t.lamp:white,.12)
 }
 
 function drawGate(g){
-  const {sky,steel,silver,white,shade,box,prism}=g
-  for(const f of [-1,1]){
-    prism(rect(f*5,0,6,8),rect(f*4,0,5,6),0,29,sky,steel,silver,true,true)
-    prism(rect(f*4,0,5,6),rect(f*2.5,0,5,5),29,34,silver,steel,white,true,true)
+  const {t,sky,steel,silver,white,shade,box,prism,rod,P}=g
+  for(const f of [-1,1].sort((a,b)=>P(a,0)[1]-P(b,0)[1])){
+    prism(rect(f*7,0,6,6),rect(f*6,0,4.8,4),0,26,sky,steel,silver,true,true)
+    prism(rect(f*6,0,4.8,4),rect(f*3.8,0,6,4),26,33,silver,steel,white,true,true)
+    for(const side of [-1,1]){
+      rod([f*4,side*3,0],[f*3.6,side*2,26],t.dark?t.lamp:white,.24)
+      rod([f*3.6,side*2,26],[0,side*2,33],t.dark?t.lamp:white,.24)
+    }
   }
-  box(0,0,10,5,34,35,white,shade,sky)
+  box(0,0,13.6,4,33,35,white,shade,sky)
 }
 
 function drawArchOrPier(g){
-  const {k,t,paint,box,prism,shaft,silver,steel,white,red,light,roof,shade}=g
+  const {k,t,paint,box,prism,shaft,silver,steel,white,red,light,roof,shade,rod,P}=g
   if(k==='arch'){
-    for(let i=-2;i<=2;i++){
+    const tile=t.snow?t.roof:paint('#405763')
+    for(const i of [-2,-1,0,1,2].sort((a,b)=>P(0,a)[1]-P(0,b)[1])){
       const z=i===0?4:3
-      box(i*5,0,1.5,5,0,2,silver,steel,white)
-      box(i*5,0,4.9,4,2,2+z,red,paint('#943923'),light,false,true)
-      prism(rect(i*5,0,5.7,5.6),rect(i*5,0,3.4,1),2+z,4+z,t.snow?t.roof:shade,steel,white)
+      box(0,i*5,5,1.5,0,2,silver,steel,white)
+      box(0,i*5,5.3,5,2,2.55,silver,steel,light)
+      box(0,i*5,4,4.9,2.55,2+z,red,paint('#943923'),light,false,true)
+      for(const sign of [-1,1])for(const offset of [-2,0,2]){
+        const x=sign*2.1,y=i*5+offset
+        rod([x,y,2.5],[x,y,z+2],t.dark?t.lamp:light,.2)
+      }
+      prism(rect(0,i*5,6,5.6),rect(0,i*5,1,3.4),2+z,4+z,tile,steel,white)
+      if(i===0)prism(rect(0,0,4.4,4.6),rect(0,0,.6,3.2),7.4,9.6,tile,shade,light)
     }
   }else{
     box(0,-6,3.4,19,.16,.76,light,steel,white)

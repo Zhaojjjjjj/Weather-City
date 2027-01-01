@@ -1,35 +1,43 @@
-<view class="world {{dark?'dark':''}}" style="background:{{style}};color:{{ink}};padding-top:{{pad}}px">
+<view class="world {{dark?'dark':''}} {{expanded?'expanded-view':''}}" style="background:{{style}};color:{{ink}};padding-top:{{pad}}px">
   <view wx:if="{{oldGradient}}" class="outgoing fade-{{fadeKey}}" style="background:{{oldGradient}}"></view>
   <view class="navigation" style="height:{{header}}px;padding-right:{{cap}}px">
     <view class="city" bindtap="openSearch" role="button" aria-label="搜索城市">
       <image class="nav-icon" src="../../icons/search.svg" />
       <text class="city-text">{{city.name}}</text><view class="chevron"></view>
     </view>
-    <view class="fav {{isFavorite?'on':''}}" bindtap="toggleFavorite" role="button" aria-label="收藏城市">{{isFavorite?'★':'☆'}}</view>
+    <view class="fav {{isFavorite?'on':''}}" bindtap="toggleFavorite" role="button" aria-label="{{isFavorite?'取消收藏':'收藏城市'}}">{{isFavorite?'★':'☆'}}</view>
   </view>
-  <view class="location"><text>{{city.province?city.province:city.country}}</text><text wx:if="{{city.spot}}"> · {{city.spot}}</text></view>
+  <view class="location"><text>{{city.province?city.province:city.country}}</text><text wx:if="{{city.spot}}"> · {{city.spot}}</text><text class="brand">小城知雨</text></view>
+  <view class="storage-notice" wx:if="{{storageError&&!searching}}" bindtap="openSearch">{{storageError}} · 管理城市</view>
   <view class="readout">
     <view class="temperature">{{point?point.temp:'–'}}<text class="degree">°</text></view>
     <view class="summary" bindtap="refresh"><text class="condition">{{point?point.label:source}}</text><text class="range">{{point?point.range:notice?'点击重试':'请稍候'}}</text><text class="range" wx:if="{{active&&point&&point.rain}}">降水 {{point.rain}}</text></view>
-    <view class="source" bindtap="refresh"><view class="micro {{demo?'sim':''}}"><view class="beacon"></view>{{sourceLabel}}</view><text class="date">{{point?(demo?'模拟':point.date):''}} {{point?point.clock:''}}</text></view>
+    <view class="source" bindtap="showInfo"><view class="micro {{demo?'sim':''}}"><view class="beacon"></view>{{sourceLabel}}</view><text class="date" wx:if="{{point}}">{{demo?'模拟':point.date}} {{point.clock}}</text><text class="provider">{{demo?'非实况':provider}} ⓘ</text></view>
   </view>
   <view class="stage">
-    <canvas type="2d" id="scene" class="scene {{searching||showModes||info?'covering':''}}" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="touchEnd" aria-label="微缩城市，拖动旋转，双指缩放"></canvas>
+    <canvas type="2d" id="scene" class="scene {{searching||showModes||info?'covering':''}}" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="touchEnd" aria-label="微缩城市，双指缩放"></canvas>
+    <view class="scene-control expand" role="button" bindtap="toggleExpand" aria-label="{{expanded?'退出大图':'放大查看街区'}}"><image class="small-icon" src="../../icons/{{expanded?'minimize':'maximize'}}.svg"/></view>
+    <view class="scene-control pan" wx:if="{{canPan}}" bindtap="togglePan" role="button" aria-label="{{panning?'切换为旋转':'切换为平移'}}"><image class="small-icon" src="../../icons/{{panning?'move':'reset'}}.svg"/>{{panning?'平移':'旋转'}}</view>
     <view class="canvas-error" wx:if="{{canvasError}}" bindtap="prepareCanvas">画布暂不可用，点击重试</view>
   </view>
   <view class="toolbar">
     <view class="flat-control" bindtap="openModes"><image class="small-icon" src="../../icons/effects.svg" />天气演示</view>
-    <view class="map-tag" bindtap="showInfo"><view class="mini-diamond"></view>{{mapLabel}}</view>
+    <view class="zoom-bar">
+      <view class="icon-button {{zoom===0.7?'muted':''}}" role="button" bindtap="zoomOut" aria-label="缩小街区"><image class="small-icon" src="../../icons/minus.svg"/></view>
+      <text class="zoom-value" bindtap="resetView" aria-label="视角归位">{{zoom}}×</text>
+      <view class="icon-button {{zoom===4?'muted':''}}" role="button" bindtap="zoomIn" aria-label="放大街区"><image class="small-icon" src="../../icons/plus.svg"/></view>
+    </view>
     <view class="actions">
       <view class="icon-button" bindtap="toggleMotion" aria-label="切换动画"><image class="small-icon" src="../../icons/{{paused?'play':'pause'}}.svg" /></view>
       <view class="icon-button" bindtap="resetView" aria-label="视角归位"><image class="small-icon" src="../../icons/reset.svg" /></view>
     </view>
   </view>
+  <view class="map-tag" bindtap="showInfo"><view class="mini-diamond"></view>{{mapLabel}}<text wx:if="{{mapLive}}"> · OpenFreeMap</text></view>
   <view class="panel">
     <view class="warning" wx:if="{{notice}}"><text>{{notice}} · {{point?'当前为缓存':'未显示虚拟天气'}}</text><view class="retry" bindtap="refresh">重试</view></view>
     <view class="alerts" wx:if="{{alerts.length}}">
       <view wx:for="{{alerts}}" wx:key="id" class="alert-item {{item.color}}" data-index="{{index}}" bindtap="toggleAlert">
-        <view class="alert-head"><text class="alert-tag">预警</text><text class="alert-title">{{item.headline}}</text></view>
+        <view class="alert-head"><text class="alert-tag">{{availability.alerts.status==='cache'?'预警 · 缓存':'预警'}}</text><text class="alert-title">{{item.headline}}</text></view>
         <view wx:if="{{showAlert===index}}"><text class="alert-text">{{item.description}}</text><text class="alert-text" wx:if="{{item.instruction}}">{{item.instruction}}</text></view>
       </view>
     </view>
@@ -38,9 +46,9 @@
       <view class="link" bindtap="refresh" wx:if="{{demo}}">返回当前天气 ↗</view>
       <view class="link" bindtap="refresh" wx:else>刷新天气 ↻</view>
     </view>
-    <scroll-view scroll-x="{{true}}" class="hours" enhanced="{{true}}" show-scrollbar="{{false}}" wx:if="{{points.length}}">
+    <scroll-view scroll-x="{{true}}" class="hours" scroll-into-view="hour-{{active}}" enhanced="{{true}}" show-scrollbar="{{false}}" wx:if="{{points.length}}">
       <view class="hour-track">
-        <view wx:for="{{points}}" wx:key="time" class="hour {{active===index?'selected':''}}" data-index="{{index}}" bindtap="chooseHour">
+        <view wx:for="{{points}}" wx:key="time" id="hour-{{index}}" class="hour {{active===index?'selected':''}}" data-index="{{index}}" bindtap="chooseHour">
           <text class="h-time">{{item.title}}</text>
           <image class="w-icon" src="../../icons/{{item.icon}}.svg" />
           <text class="h-temp">{{item.temp}}°</text>
@@ -50,17 +58,27 @@
     </scroll-view>
     <view class="empty" wx:else><text>拖动街区可旋转，双指可缩放</text><view class="try" bindtap="openModes">试试晴天、雨夜或落雪 →</view></view>
     <view class="period-status" wx:if="{{point&&points.length===1&&!demo}}">逐时天气 · {{availability.hourly.label}}</view>
-    <scroll-view scroll-x="{{true}}" class="days" wx:if="{{daily.length}}">
+    <view class="panel-top daily-heading" wx:if="{{daily.length}}"><text class="section-title">{{demo?'模拟预报':'多日预报'}}</text><text class="daily-count">{{daily.length}} 天{{availability.daily.status==='cache'?' · 缓存':''}}</text></view>
+    <scroll-view scroll-x="{{true}}" class="days" wx:if="{{daily.length}}" show-scrollbar="{{false}}">
       <view class="day-track">
-        <view wx:for="{{daily}}" wx:key="date" class="day">
+        <view wx:for="{{daily}}" wx:key="date" class="day {{detailDay&&detailDay.date===item.date?'expanded':''}}" data-index="{{index}}" bindtap="chooseDay" role="button" aria-label="{{item.day}} {{item.date}} 预报详情">
           <text class="d-name">{{item.day}}</text>
           <image class="d-icon" src="../../icons/{{item.icon}}.svg" />
           <text class="d-label">{{item.label}}</text>
           <text class="d-temp">{{item.max}}° / {{item.min}}°</text>
-          <text class="d-rain" wx:if="{{item.rain}}" aria-label="{{item.rainPeriod}}降水概率 {{item.rain}}">{{item.rainPeriod}} {{item.rain}}</text>
+          <text class="d-rain" wx:if="{{item.rain}}" aria-label="{{item.rainPeriod}} {{item.rain}}">{{item.rainPeriod==='降水概率'?'降水':item.rainPeriod}} {{item.rain}}</text>
         </view>
       </view>
     </scroll-view>
+    <view wx:if="{{detailDay}}" class="day-detail">
+      <view class="detail-head"><text>{{detailDay.date}} · {{detailDay.day}}　{{detailDay.label}}</text><text>{{detailDay.max}}° / {{detailDay.min}}°</text></view>
+      <view class="detail-line"><text>{{detailDay.rainPeriod==='降水概率'||!detailDay.rainPeriod?'降水概率':detailDay.rainPeriod+'降水概率'}} {{detailDay.rain||'暂无'}}</text><text>最高紫外线指数 {{detailDay.uv===''?'暂无':detailDay.uv}}</text></view>
+      <view class="detail-line"><text>日出 {{detailDay.sunrise||'暂无'}}</text><text>日落 {{detailDay.sunset||'暂无'}}</text></view>
+      <view class="detail-line" wx:if="{{detailDay.hours.length}}"><text>可选时段</text></view>
+      <scroll-view scroll-x="{{true}}" class="detail-hours" wx:if="{{detailDay.hours.length}}" show-scrollbar="{{false}}">
+        <view class="detail-hour" wx:for="{{detailDay.hours}}" wx:key="time" data-index="{{item.index}}" bindtap="chooseHour">{{item.clock}} · {{item.temp}}°</view>
+      </scroll-view>
+    </view>
     <view class="period-status" wx:if="{{point&&!daily.length&&!demo}}">多日预报 · {{availability.daily.label}}</view>
     <view class="metrics" wx:if="{{point}}">
       <view class="reading"><text class="met-name">体感温度</text><text class="met-value">{{point.feels}}</text></view>
@@ -68,9 +86,11 @@
       <view class="reading"><text class="met-name">{{point.windLabel}}</text><text class="met-value">{{point.wind}}<text class="unit"> km/h</text></text></view>
       <view class="reading" wx:if="{{air&&!active}}"><text class="met-name">空气质量{{availability.air.status==='cache'?' · 缓存':''}}</text><text class="met-value">{{air.aqi}}<text class="unit"> {{air.label}}</text></text></view>
     </view>
-    <view class="sunline" wx:if="{{point&&point.sunrise||air&&!active&&air.pm25!=null}}"><text wx:if="{{point&&point.sunrise}}">日出 {{point.sunrise}} · 日落 {{point.sunset}}</text><text wx:if="{{air&&!active&&air.pm25!=null}}">PM2.5 {{air.pm25}} μg/m³</text></view>
+    <view class="sunline" wx:if="{{point&&point.sunrise||air&&!active&&air.pm25!=null}}"><text wx:if="{{point&&point.sunrise}}">日出 {{point.sunrise}} · 日落 {{point.sunset||'暂无'}}</text><text wx:if="{{air&&!active&&air.pm25!=null}}">PM2.5 {{air.pm25}} μg/m³</text></view>
+    <view class="period-status" wx:if="{{!demo&&!active&&availability.air.status==='unavailable'}}">空气质量 · 暂不可用</view>
+    <view class="period-status" wx:if="{{!point&&air}}">空气质量 · {{availability.air.label}} · {{air.aqi}} {{air.label}}</view>
   </view>
-  <view class="credit" bindtap="showInfo"><text>晴屿 · {{demo?'示例数据':provider}} · 数据说明 ⓘ</text>
+  <view class="credit" bindtap="showInfo"><text>小城知雨 · {{demo?'示例数据':provider}} · 数据说明 ⓘ</text>
     <text class="weather-credit" wx:if="{{credits}}">{{credits}}</text>
     <text class="map-credit" wx:if="{{mapLive}}">OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors</text>
   </view>
@@ -86,9 +106,11 @@
     <view class="search-heading"><text class="subhead">{{query?'搜索结果':'选择城市'}}</text><view class="cancel" bindtap="closeSearch">取消</view></view>
     <scroll-view class="search-scroll" scroll-y="{{true}}">
       <view wx:if="{{!query}}">
-        <text class="minor" wx:if="{{favorites.length}}">我的收藏</text>
-        <view class="tags" wx:if="{{favorites.length}}"><view class="chip" wx:for="{{favorites}}" wx:key="id" data-index="{{index}}" data-group="favorites" bindtap="chooseCity">{{item.name}}</view></view>
-        <text class="minor" wx:if="{{recent.length}}">最近浏览</text>
+        <text class="storage-notice" wx:if="{{storageError}}">{{storageError}}</text>
+        <view class="list-heading" wx:if="{{favorites.length}}"><text class="minor">我的收藏 · {{favorites.length}}/12</text><view class="manage" bindtap="toggleManage">{{manageFavorites?'完成':'管理'}}</view></view>
+        <view class="tags" wx:if="{{favorites.length&&!manageFavorites}}"><view class="chip" wx:for="{{favorites}}" wx:key="id" data-index="{{index}}" data-group="favorites" bindtap="chooseCity">{{item.name}}</view></view>
+        <view class="tags" wx:if="{{favorites.length&&manageFavorites}}"><view class="chip remove" wx:for="{{favorites}}" wx:key="id" data-index="{{index}}" bindtap="removeFavorite" aria-label="移除收藏 {{item.name}}">{{item.name}}　×</view></view>
+        <view class="list-heading" wx:if="{{recent.length}}"><text class="minor">最近浏览</text><view class="manage" bindtap="clearRecent">清空记录</view></view>
         <view class="tags" wx:if="{{recent.length}}"><view class="chip" wx:for="{{recent}}" wx:key="id" data-index="{{index}}" data-group="recent" bindtap="chooseCity">{{item.name}}</view></view>
         <text class="minor">国内热门</text>
         <view class="tags"><view class="chip" wx:for="{{hot}}" wx:key="id" data-index="{{index}}" data-group="hot" bindtap="chooseCity">{{item.name}}</view></view>
@@ -116,10 +138,12 @@
 
   <view class="veil" wx:if="{{info}}" bindtap="hideInfo">
     <view class="sheet" catchtap="nop">
-      <view class="sheet-head"><text>关于晴屿</text><view class="cancel" bindtap="hideInfo">关闭</view></view>
-      <text class="about">横拖旋转，双指缩放，点右侧回转键复位。点逐时天气，可预览未来时段的城市。</text>
+      <view class="sheet-head"><text>关于小城知雨</text><view class="cancel" bindtap="hideInfo">关闭</view></view>
+      <text class="about">天气参考点：{{city.name}} {{city.spot}}（{{city.lat}}, {{city.lon}}）。放大街区不会改变天气查询位置。</text>
       <text class="about">{{mapDetail}}。地标为艺术造型，模型不作导航依据。</text>
-      <text class="about">天气：{{provider}}。按城市当地时间显示；未配置国内网关时使用 Open-Meteo（CC BY 4.0）格点天气。演示数据为虚构。</text>
+      <view class="map-retry" wx:if="{{mapStatus==='unavailable'}}" bindtap="retryMap">重新加载地图</view>
+      <text class="about" wx:if="{{demo}}">当前为演示模式，天气与时段均为模拟数据。</text>
+      <text class="about" wx:else>天气：{{provider}}，按城市当地时间显示。{{provider==='Open-Meteo'?'当前天气为模型格点估算（CC BY 4.0），不是街道气象站实测。':''}}局地阵雨、山区和沿海可能与取景点有差异。空气质量采用美国 EPA 标准。</text>
       <view class="about" wx:if="{{!demo}}">
         <text class="data-line">当前天气 · {{availability.current.label}} {{availability.current.localTime}}</text>
         <text class="data-line">逐时天气 · {{availability.hourly.label}}</text>

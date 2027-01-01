@@ -290,5 +290,73 @@ function fakeWeather(temp=20,code=0){
   }
   pass('分享入口：预报时段恢复、在线搜索点还原、拒绝缺失坐标')
 
+  {
+    const {p,storeMem, calls}=createPage({city:'p0',demo:'1'})
+    const tap=index=>({currentTarget:{dataset:{index}}})
+    assert.match(p.onShareAppMessage().title,/小城知雨/)
+    p.chooseDay(tap(1))
+    assert.equal(p.data.detailDay.day,'明天')
+    assert.equal(p.data.detailDay.uv,2)
+    assert.deepEqual(p.data.detailDay.hours,[])
+    p.chooseDay(tap(1));assert.equal(p.data.detailDay,null)
+    p.chooseDay(tap(2));p.chooseHour(tap(3));assert.equal(p.data.detailDay,null)
+    p.chooseDay(tap(1));p.chooseCity({currentTarget:{dataset:{group:'hot',index:1}}})
+    assert.equal(p.data.detailDay,null)
+    assert.equal(p.data.recent.length,1)
+    p.toggleFavorite();p.clearRecent()
+    assert.equal(p.data.recent.length,0);assert.deepEqual(storeMem[store.KEYS.RECENT],[])
+    assert.equal(p.data.favorites.length,1)
+    for(const place of places.curated.slice(2,14)){p.select(place,true);p.toggleFavorite()}
+    assert.equal(p.data.favorites.length,12);assert.equal(p.data.isFavorite,false)
+    assert.ok(p.data.favorites.some(x=>x.id==='p1'),'满额不得丢掉旧收藏')
+    p.removeFavorite(tap(0));assert.equal(p.data.favorites.length,11)
+    p.toggleFavorite();assert.equal(p.data.isFavorite,true)
+    p.removeFavorite(tap(0));assert.equal(p.data.isFavorite,false)
+    p.modeTap(tap(7));assert.equal(p.data.oldGradient,'')
+    p.chooseDay(tap(1));assert.equal(p.data.detailDay.hours[0].clock,'00:00')
+    assert.equal(p.data.detailDay.hours[0].index,3)
+    assert.equal(calls.length,0)
+    p.onUnload()
+  }
+  pass('新名称、逐日详情、城市切换、历史清空与收藏满额保护')
+  {
+    const conf=require('../miniprogram/lib/config'),old=conf.domesticAlerts
+    conf.domesticAlerts='https://api.example.com/v1/cn-alerts'
+    try{
+      const {p,calls}=createPage()
+      const lastAlert=()=>calls.filter(o=>o.url===conf.domesticAlerts).at(-1)
+      assert.ok(calls.some(o=>o.url===conf.forecast))
+      lastAlert().success({statusCode:200,data:{alerts:[{id:'warn',headline:'强风'}]}})
+      await wait(5)
+      for(let i=0;i<2;i++){
+        p.refresh();lastAlert().fail({errMsg:'offline'});await wait(5)
+        assert.equal(p.data.alerts[0].id,'warn');assert.equal(p.data.availability.alerts.status,'cache')
+      }
+      const tiles=()=>calls.filter(o=>o.url.endsWith('.pbf'))
+      tiles()[0].fail({errMsg:'offline'});await wait(5)
+      assert.equal(p.data.mapStatus,'unavailable')
+      const n=tiles().length;p.retryMap();p.retryMap()
+      assert.equal(tiles().length,2*n);assert.equal(p.data.mapStatus,'loading')
+      p.select(places.curated.find(x=>!x.domestic),false)
+      assert.equal(p.data.alerts.length,0);assert.equal(p.data.availability.alerts.status,'unsupported')
+      p.onUnload()
+    }finally{conf.domesticAlerts=old}
+  }
+  pass('独立预警端点、重复失败保留缓存、地图独立重试、海外切换')
+  {
+    const {p}=createPage({city:'p0',demo:'1'})
+    let zoom=1,dx=0
+    p._engine={beginGesture(){},endGesture(){},magnify(f){return zoom*=f},pan(x){dx+=x},destroy(){}}
+    p.touchStart({touches:[{x:80,y:100},{x:160,y:100}]})
+    p.touchMove({touches:[{x:40,y:100},{x:200,y:100}]})
+    p.touchEnd({touches:[]})
+    assert.equal(zoom,2,'CanvasTouch x/y 也支持双指缩放')
+    assert.equal(p.data.zoom,2)
+    p.touchStart({touches:[{clientX:80,clientY:100}]})
+    p.touchMove({touches:[{clientX:105,clientY:100}]})
+    assert.equal(dx,25)
+    p.touchEnd({touches:[]});p.onUnload()
+  }
+  pass('小程序 CanvasTouch 与浏览器坐标均可缩放和平移')
   console.log('Validated '+tests+' feature groups')
 })().catch(e=>{console.error(e);process.exitCode=1})

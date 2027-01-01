@@ -1,6 +1,6 @@
 const conf=require('./config')
 const tiles=require('./tiles')
-const {decode,query,parseAir,parseAlerts,localStamp,PROVIDERS}=require('./weather')
+const {decode,query,airQuery,parseAir,parseAlerts,PROVIDERS}=require('./weather')
 // 国内网关路径推导：domesticAir / domesticAlerts 未单独配置时，按 domesticForecast 同前缀推导。
 function sibling(url,suffix){
   if(!url)return ''
@@ -58,15 +58,15 @@ function create(){
   // 空气质量：独立降级，失败不影响主天气。
   async function air(p){
     const ep=endpoints(),cn=!!(p.domestic&&ep.cnAir)
-    const data=await request(cn?ep.cnAir:ep.air,cn?{latitude:p.lat,longitude:p.lon}:{latitude:p.lat,longitude:p.lon,current:'us_aqi,pm2_5',timezone:'auto'},'air')
+    const data=await request(cn?ep.cnAir:ep.air,cn?{latitude:p.lat,longitude:p.lon}:airQuery(p),'air')
     const air=parseAir(data)
     if(air&&air.providerId!==(cn?PROVIDERS.qweather:PROVIDERS.openMeteo))throw Error('Unexpected air provider')
     return air
   }
-  // 预警：仅国内网关提供（Open-Meteo 无预警数据）；未配置国内网关直接返回 []。
+  // 预警可以单独接入，主天气仍可使用 Open-Meteo。
   async function alerts(p){
     const ep=endpoints()
-    if(!(p.domestic&&ep.cnAlerts&&conf.domesticForecast))return null
+    if(!(p.domestic&&ep.cnAlerts))return null
     const data=await request(ep.cnAlerts,{latitude:p.lat,longitude:p.lon},'alerts')
     if(!data||!Array.isArray(data.alerts)||data.providerId&&data.providerId!==PROVIDERS.qweather)throw Error('Invalid alerts response')
     return {items:parseAlerts(data),credits:Array.isArray(data.attributions)?data.attributions.join('\n'):''}

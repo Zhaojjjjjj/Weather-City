@@ -6,6 +6,11 @@ const weather=require('../miniprogram/lib/weather')
 assert.equal(upstream('/v1/search?name=上海').searchParams.get('name'),'上海')
 assert.equal(upstream('/v1/forecast?latitude=30&longitude=119').searchParams.get('timezone'),'auto')
 assert.equal(upstream('/v1/forecast?latitude=301&longitude=119'),null)
+const airURL=upstream('/v1/air?latitude=31&longitude=121&current=other')
+assert.equal(airURL.origin+airURL.pathname,'https://air-quality-api.open-meteo.com/v1/air-quality')
+assert.equal(airURL.searchParams.get('current'),'us_aqi,pm2_5')
+assert.equal(airURL.searchParams.get('timezone'),'auto')
+assert.equal(upstream('/v1/air?latitude=&longitude=121'),null)
 assert.equal(upstream('/planet/latest/14/16384/8000.pbf'),null)
 assert.equal(upstream('/planet/latest/14/0/8000.pbf').hostname,'tiles.openfreemap.org')
 assert.equal(upstream('/unrelated'),null)
@@ -19,6 +24,7 @@ assert.equal(upstream('/unrelated'),null)
 ;(async()=>{
   let tileHits=0,forecastHits=0
   const server=create(async target=>{
+    if(target.pathname==='/v1/air-quality')return Response.json({current:{us_aqi:46,pm2_5:11}})
     if(target.pathname.endsWith('.pbf')){tileHits++;return new Response(Buffer.from([1,2,3]))}
     forecastHits++;return new Response(JSON.stringify({city:target.searchParams.get('name')||'forecast'}))
   },{tileCache:4,shortCache:8})
@@ -78,6 +84,7 @@ assert.equal(upstream('/unrelated'),null)
     assert.deepEqual(await (await go('/v1/search?name=Shanghai')).json(),{city:'Shanghai'})
     assert.equal((await go('/other')).status,400)
     assert.equal((await go('/health')).status,200)
+    assert.equal(weather.parseAir(await (await go('/v1/air?latitude=31&longitude=121')).json()).aqi,46)
     // 瓦片缓存：第二次命中内存，不再请求上游
     const t1=await go('/planet/latest/14/1/2.pbf');assert.equal(t1.headers.get('x-cache'),'miss')
     const t2=await go('/planet/latest/14/1/2.pbf');assert.equal(t2.headers.get('x-cache'),'hit')

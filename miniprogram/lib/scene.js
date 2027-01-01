@@ -2,12 +2,14 @@ const {theme,mix,seed}=require('./tone')
 const {rect}=require('./geometry')
 const drawLandmark=require('./landmark')
 const TAU=2*Math.PI
-function stage(ctx,w,h,m,weather,angle,zoom,fast=false) {
+function unit(w,h){return Math.min(w*.00655,h*.0089)}
+function stage(ctx,w,h,m,weather,angle,zoom,fast=false,panX=0,panY=0) {
   const t=theme(weather),rand=seed('world'+m.city.id)
   const ca=Math.cos(angle),sa=Math.sin(angle)
   const tilt=.51,up=Math.sqrt(1-tilt*tilt)
-  const s=Math.min(w*.00655,h*.0089)*zoom
-  const origin=[w/2,h*.586]
+  const s=unit(w,h)*zoom
+  const lift=m.focusHeight*up*unit(w,h)*Math.max(0,zoom-1)
+  const origin=[w/2+panX,h/2+unit(w,h)*10+lift+panY]
   function P(x,y,z=0){return [origin[0]+s*(x*ca-y*sa),origin[1]+s*((x*sa+y*ca)*tilt-z*up)]}
   const depth=(x,y)=>x*sa+y*ca
   function path(a,close){
@@ -37,12 +39,17 @@ function stage(ctx,w,h,m,weather,angle,zoom,fast=false) {
       const dx=B[i][0]-B[j][0],dy=(B[i][1]-B[j][1])/tilt
       const fill=dy>=0?light:shade
       face([B[i],B[j],T[j],T[i]],fill,fill,.42)
-      if(fast||!windows||z1-z0<1.8||dx<2.6||l>12)continue
+      if(fast||!windows||z1-z0<1.8||dx<2.6||l>20||B[i][0]<0||B[j][0]>w)continue
       const rows=Math.min(17,Math.round((z1-z0)/(glass?1.45:1.25)))
       if(rows<=0)continue
       const A=B[i],D=B[j],U=T[i],V=T[j]
       const interp=(a,b,f)=>[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]
       const windowColor=t.dark?'rgba(15,33,62,.78)':(glass?'rgba(236,247,255,.51)':'rgba(41,68,85,.37)')
+      if(glass&&s>3.3&&dx>10){
+        const panes=Math.min(10,Math.ceil(dx/(s*1.3)))
+        for(let n=1;n<panes;n++)line([interp(A,D,n/panes),interp(U,V,n/panes)],'rgba(219,244,255,.38)',s*.09)
+        line([U,V],t.dark?t.lamp:'#f7ffff',s*.13)
+      }
       for(let row=1;row<=rows;row++){
         const u=(row-.1)/(rows+.4),r=interp(A,U,u),q=interp(D,V,u)
         if(glass){
@@ -57,6 +64,7 @@ function stage(ctx,w,h,m,weather,angle,zoom,fast=false) {
       }
     }
     face(T,roof,roof,.28)
+    if(!fast&&windows&&s>3.4)line([...T,T[0]],t.dark?'rgba(171,205,222,.3)':'rgba(255,255,255,.68)',.11*s)
   }
   function box(x,y,w,d,z0,z1,a,b,c,glass=false,windows=false){
     const R=rect(x,y,w,d);prism(R,R,z0,z1,a,b,c,glass,windows)
@@ -135,6 +143,7 @@ function stage(ctx,w,h,m,weather,angle,zoom,fast=false) {
   m.fills.forEach(f=>{
     const color=f.water?t.water:f.garden||m.real?(t.snow?t.ground:mix(t.pine,t.leaf,.69)):mix(t.ground,t.road,.14+f.variation*.40)
     face(ring(f.ring),color)
+    if(f.water&&!fast)line(ring(f.ring),t.deep,.32*s)
   })
   function road(r) {
     const p=ring(r.ring)
@@ -145,6 +154,13 @@ function stage(ctx,w,h,m,weather,angle,zoom,fast=false) {
     line(p,t.dark?mix(t.road,t.lamp,r.width>1.3 ? 0.39:.16):t.road,r.width*s)
     if(r.width>1){
       line(p,t.dark?'rgba(255,220,147,.93)':'rgba(255,253,237,.9)',.15*s)
+      if(!fast&&r.ring.length===2&&!r.bridge&&s>3&&!m.real){
+        const [[x,y],[u,v]]=r.ring
+        for(let i=1;i<10;i++){
+          const point=P(x+(u-x)*i/10,y+(v-y)*i/10,.18)
+          dot(...point,s*.12,t.dark?t.lamp:'#fff')
+        }
+      }
       if(!m.real&&!fast){
         for(let k=0;k<(r.bridge?3:7);k++){
           const u=rand()*.94,A=p[0],B=p[p.length-1],v=[B[0]-A[0],B[1]-A[1]],len=Math.hypot(...v)||1
@@ -160,14 +176,29 @@ function stage(ctx,w,h,m,weather,angle,zoom,fast=false) {
     const g=ctx.createLinearGradient(0,h*.37,0,h*.9)
     g.addColorStop(0,'rgba(245,253,255,.3)');g.addColorStop(1,'rgba(18,83,126,.22)')
     face(ring(m.river),g)
+    if(!fast){
+      const bank=m.river.slice(0,m.river.length/2)
+      line(ring(bank),t.dark?'#d4a061':'#f7ead4',s*.48)
+      for(let i=2;i<bank.length-1;i+=3){
+        const [x,y]=bank[i]
+        line([P(x,y),P(x,y,1.45)],t.slab,s*.13)
+        dot(...P(x,y,1.45),s*.27,t.dark?t.lamp:'#fffef1')
+        if(t.dark)line([P(x,y+.45),P(x,y+2.3)],'rgba(255,215,137,.48)',s*.32)
+      }
+    }
   }
   m.roads.filter(r=>r.waterLine||r.bridge).forEach(road)
   if(m.boats)m.boats.forEach(([x,y])=>{
     line([P(x-3.1,y-.6),P(x,y),P(x-3.1,y+.6)],'rgba(238,250,251,.77)',.17*s)
     box(x,y,2.1,.72,0,.45,'#f4efe4',t.light,'#fffefa')
     box(x,y,1,.55,.45,.78,t.light,t.shade,'#f4e8d1')
+    if(m.profile.coast&&!fast){
+      line([P(x,y,.65),P(x,y,4)],t.slab,s*.13)
+      face([P(x,y,4),P(x-1.65,y,1),P(x,y,1)],'#fff9e9')
+      face([P(x+.15,y,3.5),P(x+1.4,y,1),P(x+.15,y,1)],'#d76847')
+    }
   })
-  if(!m.real&&m.objects.some(o=>o.mark)){
+  if(!m.real&&!['wheel','pier','arch'].includes(m.city.style)&&m.objects.some(o=>o.mark)){
     const R=m.city.style==='palace'?11:m.city.style==='eiffel'?9:7
     const circle=Array.from({length:36},(_,i)=>P(Math.cos(i/36*TAU)*R,Math.sin(i/36*TAU)*R))
     face(circle,t.snow?t.ground:mix(t.ground,t.road,.58),t.road,s*.8)
@@ -190,25 +221,32 @@ function stage(ctx,w,h,m,weather,angle,zoom,fast=false) {
       const tree1=t.snow?'#eaf5fc':mix(t.leaf,t.pine,.23+k*.38)
       line([P(x,y),P(x,y,z*.8)],t.slab,s*.25)
       const p=P(x,y,z*.66)
-      dot(p[0],p[1],s*r,mix(t.pine,t.slab,.28))
-      dot(p[0]-.12*r*s,p[1]-.24*r*s,s*r*.92,tree1)
+      if(m.profile.north&&k>.25){
+        face([P(x,y,z*1.45),[p[0]-r*s,p[1]+r*s*.5],[p[0]+r*s,p[1]+r*s*.5]],t.pine)
+        face([P(x,y,z*1.45),[p[0]-r*s,p[1]+r*s*.5],p],tree1)
+      }else{
+        dot(p[0],p[1],s*r,mix(t.pine,t.slab,.28))
+        dot(p[0]-.12*r*s,p[1]-.24*r*s,s*r*.92,tree1)
+        if(!fast&&s>3.4)dot(p[0]-.36*r*s,p[1]-.56*r*s,s*r*.48,mix(tree1,t.roof,.28))
+      }
       return
     }
     if(o.mark||o.skyline){drawLandmark(ctx3d,o);return}
-    if(o.paint&&o.paint.key===t.kind+weather.sky){
-      const {a,b,c}=o.paint
-      prism(o.ring,o.ring,0,z,a,b,c,o.isGlass,true)
-      if(!fast&&o.roofDetail&&z>2.2)roofcap(o,a,b)
-      return
+    if(!o.paint||o.paint.key!==t.kind+weather.sky){
+      const palette=t.dark?[t.light,'#41566f','#384a66','#51596a']:t.snow?[t.light,'#bbc9d8','#dab69f','#96b0c4']:m.profile.palette
+      let a=o.isGlass?mix(t.deep,t.light,.32+k*.32):palette[Math.floor(k*palette.length)]
+      if(t.wet)a=mix(a,t.light,.75)
+      const b=mix(a,t.slab,t.dark ? .50 : .4)
+      const c=t.snow?t.roof:mix(t.roof,a,.12+k*.34)
+      o.paint={a,b,c,key:t.kind+weather.sky}
     }
-    const palette=t.dark?[t.light,'#41566f','#384a66','#51596a']:t.snow?[t.light,'#bbc9d8','#dab69f','#96b0c4']:[t.light,'#e3c2a9','#ccbaa8','#d7d4bc']
-    let a=o.isGlass?mix(t.deep,t.light,.47):palette[Math.floor(k*palette.length)]
-    if(t.wet)a=mix(a,t.light,.75)
-    const b=mix(a,t.slab,t.dark ? 0.50:.36)
-    const c=t.snow?t.roof:mix(t.roof,a,.12+k*.34)
-    o.paint={a,b,c,key:t.kind+weather.sky}
+    const {a,b,c}=o.paint
     prism(o.ring,o.ring,0,z,a,b,c,o.isGlass,true)
-    if(!fast&&o.roofDetail&&z>2.2)roofcap(o,a,b)
+    if(o.pitched){
+      const width=o.ring[1][0]-o.ring[0][0],depth=o.ring[2][1]-o.ring[1][1]
+      const tile=t.snow?t.roof:t.dark?'#536677':m.profile.historic?'#657785':k>.5?'#c87559':'#8195a3'
+      prism(rect(x,y,width+.32,depth+.32),rect(x,y,width*.72,.15),z,z+Math.min(1.65,depth*.28),tile,mix(tile,t.slab,.38),tile)
+    }else if(!fast&&o.roofDetail&&z>2.2)roofcap(o,a,b)
   })
   function roofcap(o,a,b){
       const {x,y,z,material:k}=o,p=o.ring
@@ -224,4 +262,4 @@ function stage(ctx,w,h,m,weather,angle,zoom,fast=false) {
   }
   ctx.restore()
 }
-module.exports={stage}
+module.exports={stage,unit}

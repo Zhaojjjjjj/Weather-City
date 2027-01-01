@@ -13,7 +13,20 @@ const RETRY_DELAYS=[30000,60000,120000]
 const ALERT_REFRESH=60000, ALERT_MAX_AGE=120000
 const wxStore={get:k=>wx.getStorageSync(k),set:(k,v)=>wx.setStorageSync(k,v)}
 function pageGradient(t){return 'linear-gradient(175deg,'+t.sky+' 0%,'+t.glow+' 46%,'+t.base+' 84%)'}
-function distance(t){return Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)}
+function gesture(touches){
+  if(!touches?.length)return null
+  const a=touches[0],b=touches[1]||a
+  const x=a.x??a.clientX,y=a.y??a.clientY,u=b.x??b.clientX,v=b.y??b.clientY
+  return {x:(x+u)/2,y:(y+v)/2,span:Math.hypot(x-u,y-v),pinch:touches.length>1}
+}
+function dayDetail(day,points){
+  if(!day)return null
+  const hours=[]
+  points.forEach(({date,time,clock,temp},index)=>{
+    if(date===day.date)hours.push({index,time,clock,temp})
+  })
+  return {...day,hours}
+}
 function errorText(e){
   const msg=(e&&e.message)||''
   if(/domain|合法域名/i.test(msg))return '请求域名未配置'
@@ -25,11 +38,11 @@ const initial=theme(weather.demo(0).points[0])
 Page({
   data:{
     oldGradient:"",fadeKey:"",pad:44,header:40,cap:105,city:places.curated[0],point:null,points:[],daily:[],active:0,source:'正在更新',sourceLabel:'正在更新',notice:'',demo:false,
-    mapLabel:'城市示意',mapDetail:'',mapLive:false,style:pageGradient(initial),ink:initial.ink,dark:false,paused:false,
+    mapLabel:'城市示意',mapDetail:'',mapLive:false,mapStatus:'local',style:pageGradient(initial),ink:initial.ink,dark:false,paused:false,
     provider:'Open-Meteo',credits:'',query:'',searching:false,searchStatus:'',results:[],recent:[],favorites:[],hot:places.hot,provinces:places.provinces,cnCount:places.domestic.length,province:'',
-    air:null,alerts:[],showAlert:-1,isFavorite:false,
+    air:null,alerts:[],showAlert:-1,isFavorite:false,manageFavorites:false,storageError:'',detailDay:null,
     availability:{...availability.forecast('loading'),air:availability.entry('loading'),alerts:availability.entry('unsupported')},
-    modes:weather.modes,mode:0,showModes:false,info:false,canvasError:false
+    modes:weather.modes,mode:0,showModes:false,info:false,canvasError:false,zoom:1,canPan:false,panning:false,expanded:false
   },
   onLoad(options){
     this._net=net.create();this._epoch=0;this._active=true;this._lastAttempt=0;this._failCount=0
@@ -66,9 +79,12 @@ Page({
       try{
         const a=r&&r[0]
         if(!a||!a.node||!a.width||!a.height)throw Error('missing canvas')
+        const view=this._engine?.camera()
         if(this._engine)this._engine.destroy()
         this._engine=renderer.create(a.node,a.width,a.height,this._ratio,(width,height)=>wx.createOffscreenCanvas({type:'2d',width,height}))
-        this._engine.pause(this.data.paused);this.setData({canvasError:false});this.draw();this.visibility()
+        this._engine.pause(this.data.paused);this.setData({canvasError:false});this.draw()
+        if(view)this._engine.restore(view)
+        this.visibility()
       }catch(e){this.setData({canvasError:true})}
     })
   },
@@ -125,12 +141,14 @@ Page({
     if(!sameMode){this._failCount=0;if(this._place)this._hourTime=''}
     clearTimeout(this._retryTimer)
     if(!same){
+      this._gesture=null;this._pinchZoom=null;this.syncZoom(1)
       const cached=this._tileCache.get(p.id)
       if(cached&&cached.lat===p.lat&&cached.lon===p.lon){this._tiles=cached.tiles;this._tileCache.delete(p.id);this._tileCache.set(p.id,cached)}
       else this._tiles=null
     }
     this._place=p;this._lastAttempt=Date.now();this._weatherRecord=null
-    this.setData({city:p,demo,showModes:false,showAlert:sameMode?this.data.showAlert:-1,isFavorite:store.isFavorite(wxStore,p),mode:this._mode})
+    this.setData({city:p,demo,showModes:false,showAlert:sameMode?this.data.showAlert:-1,isFavorite:store.isFavorite(wxStore,p),mode:this._mode,
+      detailDay:sameMode?this.data.detailDay:null,storageError:''})
     this.updateMap(p,demo,sameMode)
     this.visibility()
     if(demo){
@@ -173,27 +191,30 @@ Page({
   },
   updateMap(p,demo,sameMode){
     const fallback=hasLandmark(p)?'特色地标':'城市示意'
-    const show=(mapDetail,mapLive=false)=>this.setData({mapLabel:mapLive?'地图轮廓':fallback,mapLive,mapDetail})
+    const show=(mapDetail,mapStatus='local')=>this.setData({mapLabel:mapStatus==='live'?'地图轮廓':fallback,mapLive:mapStatus==='live',mapDetail,mapStatus})
     if(!sameMode){this._mapEpoch=(this._mapEpoch||0)+1;this._net.cancel('tiles');this._mapPending=false;this._mapAttempt=null}
-    if(this._tiles)return show('OpenFreeMap 建筑轮廓，部分高度估算',true)
+    if(this._tiles)return show('OpenFreeMap 建筑轮廓，部分高度估算','live')
     if(demo||!conf.liveMap)return show(demo?'离线街区示意':'地图加载已关闭，当前街区为示意')
     if(this._mapPending||this._mapAttempt!==null&&Date.now()-this._mapAttempt<60000)return
     const serial=this._mapEpoch
-    this._mapPending=true;this._mapAttempt=Date.now();show('正在获取街区轮廓')
+    this._mapPending=true;this._mapAttempt=Date.now();show('正在获取街区轮廓','loading')
     this._net.city(p).then(parts=>{
       if(this._dead||serial!==this._mapEpoch)return
       this._mapPending=false;this._tiles=parts
       this._tileCache.set(p.id,{tiles:parts,lat:p.lat,lon:p.lon})
       if(this._tileCache.size>2)this._tileCache.delete(this._tileCache.keys().next().value)
-      show('OpenFreeMap 建筑轮廓，部分高度估算',true);this.draw()
+      show('OpenFreeMap 建筑轮廓，部分高度估算','live');this.draw()
     }).catch(()=>{
       if(this._dead||serial!==this._mapEpoch)return
       this._mapPending=false;this._net.cancel('tiles')
-      show('地图未加载或建筑不足，当前街区为示意')
+      show('地图未加载或建筑不足，当前街区为示意','unavailable')
     })
   },
+  retryMap(){
+    if(this.data.mapStatus==='unavailable'&&!this._mapPending)this.updateMap(this._place,this.data.demo,false)
+  },
   providerFor(p){return (p.domestic&&conf.domesticForecast)?weather.PROVIDERS.qweather:weather.PROVIDERS.openMeteo},
-  hasAlerts(p){return !!(p&&p.domestic&&conf.domesticForecast)},
+  hasAlerts(p){return !!(p&&p.domestic&&this._net.endpoints().cnAlerts)},
   setAvailability(key,value){this.setData({availability:{...this.data.availability,[key]:value}})},
   fetchAir(p,serial,providerId,cached,force){
     const airProvider=p.domestic&&this._net.endpoints().cnAir?weather.PROVIDERS.qweather:weather.PROVIDERS.openMeteo
@@ -215,7 +236,7 @@ Page({
   fetchAlerts(p,serial,keep=false){
     const provider=weather.PROVIDERS.qweather
     this._alertsAttempt=Date.now();this._alertsPending=true
-    if(!keep||!['live','empty'].includes(this.data.availability.alerts.status)){
+    if(!keep||!['live','empty','cache'].includes(this.data.availability.alerts.status)){
       this.setData({alerts:[],showAlert:-1});this.setAvailability('alerts',availability.entry('loading',provider))
     }
     this._net.alerts(p).then(({items,credits})=>{
@@ -231,7 +252,7 @@ Page({
       const fresh=keep&&prev.receivedAt!==null&&now-prev.receivedAt<ALERT_MAX_AGE
       const visible=fresh?this.data.alerts.filter(a=>a.expiresAt===null||a.expiresAt>now):[]
       if(visible.length){
-        const opened=visible[this.data.showAlert]?.id
+        const opened=this.data.alerts[this.data.showAlert]?.id
         this.setData({alerts:visible,showAlert:visible.findIndex(a=>a.id===opened)})
         this.setAvailability('alerts',availability.entry('cache',provider,prev.receivedAt,prev.dataAt,'',prev.credits))
         return
@@ -279,14 +300,16 @@ Page({
     const forecast=availability.forecast(status,pid,record)
     const index=this._hourTime?points.findIndex(p=>p.time===this._hourTime):-1
     if(index<0&&(status==='live'||status==='demo'))this._hourTime=''
-    this.setData({points,daily,source,notice,provider:weather.providerName(pid),credits:current.attributions||record?.attributions||'',availability:{...this.data.availability,...forecast}})
+    const detailDay=dayDetail(daily.find(d=>d.date===this.data.detailDay?.date),points)
+    this.setData({points,daily,detailDay,source,notice,provider:weather.providerName(pid),credits:current.attributions||record?.attributions||'',availability:{...this.data.availability,...forecast}})
     this.pick(Math.max(index,0))
   },
   pick(i){
     const point=this._data[i]||null
     const t=theme(point||{sky:'unknown',day:true})
     const next=pageGradient(t), changed=next!==this.data.style
-    const patch=changed&&!this.data.paused?{oldGradient:this.data.style,fadeKey:this.data.fadeKey==='a'?'b':'a'}:{}
+    const fade=changed&&!this.data.paused&&t.dark===this.data.dark
+    const patch=fade?{oldGradient:this.data.style,fadeKey:this.data.fadeKey==='a'?'b':'a'}:{oldGradient:''}
     if(changed){
       clearTimeout(this._skyTimer)
       this._skyTimer=setTimeout(()=>{if(!this._dead)this.setData({oldGradient:''})},570)
@@ -298,7 +321,11 @@ Page({
   },
   chooseHour(e){
     const i=Number(e.currentTarget.dataset.index)
-    if(this._data[i]){this._hourTime=i?this._data[i].time:'';this.pick(i)}
+    if(this._data[i]){this._hourTime=i?this._data[i].time:'';this.setData({detailDay:null});this.pick(i)}
+  },
+  chooseDay(e){
+    const day=this.data.daily[e.currentTarget.dataset.index]
+    if(day)this.setData({detailDay:day.date===this.data.detailDay?.date?null:dayDetail(day,this._data)})
   },
   toggleAlert(e){
     const i=Number(e.currentTarget.dataset.index)||0
@@ -310,15 +337,33 @@ Page({
     this.setData({paused})
     if(this._engine)this._engine.pause(paused)
   },
-  resetView(){if(this._engine)this._engine.reset()},
-  touchStart(e){if(this._engine)this._engine.beginGesture();const a=e.touches;this._gesture=a.length>=2?{span:distance(a)}:{x:a[0].clientX}},
+  syncZoom(value){
+    const zoom=Math.round(value*100)/100
+    if(zoom!==this.data.zoom)this.setData({zoom,canPan:zoom>1,panning:zoom>1&&(this.data.zoom<=1||this.data.panning)})
+  },
+  zoomBy(factor){if(this._engine)this.syncZoom(this._engine.magnify(factor))},
+  zoomIn(){this.zoomBy(Math.SQRT2)},
+  zoomOut(){this.zoomBy(1/Math.SQRT2)},
+  togglePan(){this.setData({panning:!this.data.panning})},
+  toggleExpand(){
+    this._gesture=null;this._pinchZoom=null
+    this.setData({expanded:!this.data.expanded},()=>this.prepareCanvas())
+  },
+  resetView(){if(this._engine)this._engine.reset();this.syncZoom(1)},
+  touchStart(e){
+    this._engine?.beginGesture()
+    this._gesture=gesture(e.touches)
+  },
   touchMove(e){
-    const a=e.touches,p=this._gesture
-    if(!p||!this._engine||!a.length)return
-    if(a.length>=2){const d=distance(a);if(p.span>5&&d>5)this._engine.magnify(d/p.span);this._gesture={span:d}}
-    else {const x=a[0].clientX;if(Number.isFinite(p.x))this._engine.rotate((x-p.x)*.009);this._gesture={x}}
+    const p=this._gesture,q=gesture(e.touches)
+    this._gesture=q
+    if(!this._engine||!p||!q||q.pinch!==p.pinch)return
+    if(q.pinch&&p.span>5&&q.span>5)this._pinchZoom=this._engine.magnify(q.span/p.span)
+    if(q.pinch||this.data.panning)this._engine.pan(q.x-p.x,q.y-p.y)
+    else this._engine.rotate((q.x-p.x)*.009)
   },
   touchEnd(e){
+    if(this._pinchZoom){this.syncZoom(this._pinchZoom);this._pinchZoom=null}
     if(e&&e.touches&&e.touches.length){this.touchStart(e);return}
     this._gesture=null;if(this._engine)this._engine.endGesture()
   },
@@ -327,18 +372,28 @@ Page({
   modeTap(e){this._mode=Number(e.currentTarget.dataset.index);this.select(this._place,true)},
   showInfo(){this.setData({info:true});this.visibility()},
   hideInfo(){this.setData({info:false});this.visibility()},
-  toggleFavorite(){
-    const p=this._place
+  toggleFavorite(){this.changeFavorite(this._place)},
+  toggleManage(){this.setData({manageFavorites:!this.data.manageFavorites,storageError:''})},
+  removeFavorite(e){
+    const p=this.data.favorites[e.currentTarget.dataset.index]
+    if(p&&store.isFavorite(wxStore,p))this.changeFavorite(p)
+  },
+  changeFavorite(p){
     if(!store.validPlace(p))return
     const r=store.toggleFavorite(wxStore,p,places.restore)
-    this.setData({favorites:r.list,isFavorite:r.added})
+    this.setData({favorites:r.list,isFavorite:r.list.some(item=>item.id===this._place.id),
+      manageFavorites:this.data.manageFavorites&&r.list.length>0,storageError:r.error||''})
+  },
+  clearRecent(){
+    if(store.write(wxStore,store.KEYS.RECENT,[]))this.setData({recent:[],storageError:''})
+    else this.setData({storageError:'最近浏览清空失败，请检查本地存储'})
   },
   openSearch(){
-    this.setData({query:'',province:'',searching:true,results:[],searchStatus:''});this.visibility()
+    this.setData({query:'',province:'',searching:true,results:[],searchStatus:'',manageFavorites:false,storageError:''});this.visibility()
   },
   closeSearch(){
     if(this._searchCtl)this._searchCtl.cancel();else this._net.cancel('search')
-    this.setData({searching:false});this.visibility()
+    this.setData({searching:false,storageError:''});this.visibility()
   },
   chooseProvince(e){
     const item=places.provinces[Number(e.currentTarget.dataset.index)]

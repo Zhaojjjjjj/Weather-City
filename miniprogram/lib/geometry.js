@@ -6,13 +6,33 @@ function center(r){
 }
 const round=(v,a,b)=>Math.max(a,Math.min(b,v))
 const central=['sail','dome','wheel','arch','pier','gate','pearl','eiffel','tokyo','tower','canton','pagoda','palace','clock','empire','fin','bay','spire','harbor']
+const focus={pearl:29,eiffel:26,tokyo:26,tower:28,canton:28,fin:24,empire:23,spire:23,sail:17,gate:17,wheel:14,dome:12,pagoda:14,clock:14,bay:10}
 function hasLandmark(city){return central.includes(city.style)}
+// These palettes and skyline profiles are for illustration, not inferred building data.
+function district(city){
+  const random=seed('district:'+city.lat+':'+city.lon)
+  const coast=['pier','coast','harbor','bay'].includes(city.style)
+  const historic=['palace','pagoda','arch','dome'].includes(city.style)||/^(丽江|大理|平遥|扬州|泉州|开封|洛阳|绍兴|景德镇|黄山|漳州|大同|曲阜|徽州)$/.test(city.name)
+  const dry=city.domestic&&city.lon<107&&city.lat>34
+  const north=city.lat>40
+  const modern=['pearl','empire','fin','bay','spire','tower','sail','gate','canton'].includes(city.style)
+  const palette=historic?['#eee3ca','#d3b296','#edece4','#b46d54']:
+    coast?['#f9f2dc','#c3d9e2','#f1b997','#8eb8c6']:
+    dry?['#e1af82','#efdbc0','#cd8b62','#dcc297']:
+    north?['#baceda','#cd927a','#e8d8cb','#d7b384']:
+    random()<.5?['#f0e9d5','#d3b49d','#bbd4d8','#d3d6c5']:['#d4e1e2','#e7c3ad','#e5e3d9','#acbdc9']
+  return {palette,historic,north,modern,coast,dry,
+    density:random(),high:historic?6:modern?21:9+random()*13,
+    cx:random()*32-16,cy:-random()*20,park:historic ? .24 : dry ? .08 : .12+random()*.09}
+}
 function model(city,tiles){
   const rand=seed(city.name+'|'+city.lat+','+city.lon)
   const m={fills:[],roads:[],objects:[],river:[],city,real:!!tiles}
   const kind=city.style
+  const profile=m.profile=district(city)
+  m.focusHeight=focus[kind]||5
   const landmark=hasLandmark(city)
-  const reserve=(x,y,a)=>landmark&&Math.hypot(x,y)<(['sail','arch','wheel'].includes(kind)?14:kind==='dome'||kind==='gate'?10:kind==='palace'?14:kind==='bay'?12:kind==='eiffel'?11:7)+a
+  const reserve=(x,y,a)=>landmark&&Math.hypot(x,y)<(['sail','arch','wheel','gate'].includes(kind)?14:kind==='dome'?10:kind==='palace'?14:kind==='bay'?12:kind==='eiffel'?11:7)+a
   function building(ring,z,isGlass,extra={}){
     const [x,y]=center(ring)
     m.objects.push({x,y,ring,z,isGlass,material:rand(),...extra})
@@ -25,7 +45,7 @@ function model(city,tiles){
     m.fills=tiles.fills.slice();m.roads=tiles.roads.slice()
     tiles.buildings.forEach(b=>{
       const [x,y]=center(b.ring)
-      if(landmark&&Math.hypot(x,y)<(kind==='palace'?9:kind==='bay'?7:kind==='eiffel'?6:3.6))return
+      if(landmark&&Math.hypot(x,y)<(kind==='palace'?9:kind==='bay'?7:kind==='eiffel'?6:kind==='gate'?10:kind==='sail'?12:3.6))return
       building(b.ring,b.z,b.z>7&&rand()>.3)
     })
     tiles.fills.filter(f=>!f.water).slice(0,70).forEach(f=>{
@@ -43,10 +63,10 @@ function model(city,tiles){
     const lake=wide>20
     const nearWater=(x,y,d=0)=>water&&(lake?y>=ry(x)-d:Math.abs(y-ry(x))<=wide+d)
     const mapPark=(x,y)=>kind==='eiffel'&&Math.abs(x)<10&&y>-22 || kind==='palace'&&Math.abs(x)<15 || kind==='pagoda'&&Math.hypot(x,y)<22
-    const nx=kind==='empire'?10:8+Math.floor(rand()*2),ny=kind==='empire'?8:8+Math.floor(rand()*2),dx=100/nx,dy=100/ny
+    const nx=kind==='empire'?10:7+Math.floor(profile.density*4),ny=7+Math.floor(rand()*3),dx=100/nx,dy=100/ny
     for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){
       const x=-50+dx*(i+.5),y=-50+dy*(j+.5)
-      const garden=rand()<.16||mapPark(x,y)||reserve(x,y,0)
+      const garden=rand()<profile.park||mapPark(x,y)||reserve(x,y,0)
       const ring=rect(x,y,dx-1.7,dy-1.7)
       m.fills.push({ring,garden,variation:rand()})
       if(garden){
@@ -56,15 +76,16 @@ function model(city,tiles){
         }
       }else{
         const a=rand()<.72?2:1,b=rand()<.8?2:1
-        const tall=kind==='pearl'||kind==='empire'||kind==='fin'||kind==='bay'||kind==='spire'||kind==='tower'
+        const cluster=Math.max(0,1-Math.hypot(x-profile.cx,y-profile.cy)/32)
         for(let u=0;u<a;u++)for(let v=0;v<b;v++){
           const wx=(dx-2.6)/a,wy=(dy-2.6)/b
           const bx=x+(u-(a-1)/2)*wx,by=y+(v-(b-1)/2)*wy
           if(nearWater(bx,by,wy*.55)||reserve(bx,by,wx*.32))continue
           const rw=wx*(.62+rand()*.26),rd=wy*(.63+rand()*.28)
-          const skyline=tall&&y<8&&rand()<.33
-          const z=(1.5+Math.pow(rand(),1.5)*(skyline?20:tall?8:5))*(y>20 ? 0.64:1)
-          building(rect(bx,by,rw,rd),z,skyline,{roofDetail:rand()>.26})
+          const skyline=!profile.historic&&rand()<cluster*.82+(profile.modern ? .18 : .04)
+          const z=(1.6+Math.pow(rand(),1.3)*(skyline?profile.high:4+cluster*6))*(y>20 ? .65 : 1)
+          const pitched=!skyline&&z<7&&rand()<(profile.historic ? .87 : profile.dry ? .04 : profile.modern ? .08 : .33)
+          building(rect(bx,by,rw,rd),z,skyline,{pitched,roofDetail:rand()>.26})
         }
         const bx=x+dx/2-1.35,by=y+dy/2-1.4
         if(!nearWater(bx,by,.4))tree(bx,by)

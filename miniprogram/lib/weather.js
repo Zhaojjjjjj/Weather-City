@@ -117,6 +117,7 @@ function decode(data) {
 const fields='temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m'
 const hourlyFields=fields+',precipitation_probability'
 function query(p){return {latitude:p.lat,longitude:p.lon,timezone:'auto',forecast_days:5,current:fields,hourly:hourlyFields,daily:'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,uv_index_max',wind_speed_unit:'kmh',temperature_unit:'celsius',precipitation_unit:'mm'}}
+function airQuery(p){return {latitude:p.lat,longitude:p.lon,current:'us_aqi,pm2_5',timezone:'auto'}}
 function localStamp(value,offset){
   const t=typeof value==='string'&&Number.isFinite(offset)?Date.parse(value+'Z')-offset*1000:NaN
   return Number.isFinite(t)?t:null
@@ -212,7 +213,8 @@ function demo(index) {
       weather_code:[m.code,2,[63,73,45,95].includes(m.code)?3:0,1],
       temperature_2m_max:Array(4).fill(m.temp+3),temperature_2m_min:Array(4).fill(m.temp-5),
       precipitation_probability_max:[null,null,40,null],uv_index_max:[3,2,2,4],
-      sunrise:['2026-01-01T07:05'],sunset:[sunset]}}
+      sunrise:['2026-01-01T07:05','2026-01-02T07:06','2026-01-03T07:06','2026-01-04T07:07'],
+      sunset:[sunset,'2026-01-02T17:21','2026-01-03T17:22','2026-01-04T17:23']}}
   return {...decode(data),demo:true}
 }
-module.exports={type,parsePoint,decode,query,modes,demo,windDirection,providerName,providerIdOf,PROVIDERS,aqiInfo,parseAir,parseAlerts,buildDays,localStamp}
+module.exports={type,parsePoint,decode,query,airQuery,modes,demo,windDirection,providerName,providerIdOf,PROVIDERS,aqiInfo,parseAir,parseAlerts,buildDays,localStamp}

@@ -126,6 +126,7 @@ test('全部内置城市与八种天气，画布指令无 NaN 且状态栈平衡
   const frame=model(p,null)
   assert.ok(frame.objects.length>10)
   stage(c,390,300,frame,weatherPoint,i*.73,.95)
+  stage(c,390,300,frame,weatherPoint,i*.73,4,false,24,-12)
   render.sky(c,390,300,theme(weatherPoint),weatherPoint,i*.72)
   render.atmosphere(c,390,300,theme(weatherPoint),weatherPoint,i*.77)
   assert.equal(c.balance(),0)

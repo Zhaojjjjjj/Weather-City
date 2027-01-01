@@ -19,4 +19,11 @@ const icons={clear:sun,moon,mooncloud:inset(moon),partly:inset(sun),cloud:inset(
 for(const key in icons)save(key,icons[key])
 ;['clear','cloud','rain','snow','fog','storm','sunset','moon'].forEach((name,i)=>save('mode'+i,icons[name]))
 const controls={search:'<circle cx="10.2" cy="10.2" r="6.8"/><path d="M15.2 15.2L21 21"/>',pause:'<path d="M8.5 5.5V18.5M15.5 5.5V18.5"/>',play:'<path d="M7 4L20 12L7 20Z"/>',reset:'<path d="M3 10A9 9 0 1 1 4.8 17M3 4V10H9"/><circle cx="12" cy="12" r="1.6"/>',effects:'<path d="M10 4Q11 12 18 12Q11 12 10 20Q9 12 2 12Q9 12 10 4ZM19 2V7M16.5 4.5H21.5M19 17V21M17 19H21"/>'}
+// Lucide controls, see docs/lucide-LICENSE.txt.
+Object.assign(controls,{
+  plus:'<path d="M5 12h14M12 5v14"/>',minus:'<path d="M5 12h14"/>',
+  maximize:'<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  minimize:'<path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/>',
+  move:'<path d="M12 2v20M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M5 9l-3 3 3 3M9 5l3-3 3 3"/>'
+})
 for(const key in controls)save(key,'<g stroke="#18394f" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round">'+controls[key]+'</g>',24)

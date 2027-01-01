@@ -1,12 +1,12 @@
 // Optional single-domain adapter. No generic proxy, keys or third-party packages.
 // Node.js >= 20. Bind localhost only, run behind your own authenticated/limited HTTPS ingress.
-// Routes: /v1/search, /v1/forecast, /planet/latest/... (Open-Meteo + OpenFreeMap),
+// Routes: /v1/search, /v1/forecast, /v1/air, /planet/latest/... (Open-Meteo + OpenFreeMap),
 //         /v1/cn-forecast, /v1/cn-air, /v1/cn-alerts (QWeather v1 via server-side key).
 const http=require('node:http')
 const qweather=require('./qweather.cjs')
 const weather=require('../miniprogram/lib/weather')
 const MAX_BODY=3*1024*1024
-const config={geocoding:'https://geocoding-api.open-meteo.com/v1/search',forecast:'https://api.open-meteo.com/v1/forecast',tiles:'https://tiles.openfreemap.org/planet/latest'}
+const config={geocoding:'https://geocoding-api.open-meteo.com/v1/search',forecast:'https://api.open-meteo.com/v1/forecast',air:'https://air-quality-api.open-meteo.com/v1/air-quality',tiles:'https://tiles.openfreemap.org/planet/latest'}
 // 固定上游 + 有限路径参数校验。不接受任意转发目标。
 function upstream(route){
   const {pathname,searchParams:q}=new URL(route,'http://localhost')
@@ -16,11 +16,12 @@ function upstream(route){
     if(name.length<2)return null
     target=new URL(config.geocoding)
     target.search=new URLSearchParams({name,count:16,language:'zh',format:'json'})
-  }else if(pathname==='/v1/forecast'){
+  }else if(pathname==='/v1/forecast'||pathname==='/v1/air'){
     const p=coord(q)
     if(!p)return null
-    target=new URL(config.forecast)
-    target.search=new URLSearchParams(weather.query(p))
+    const air=pathname==='/v1/air'
+    target=new URL(air?config.air:config.forecast)
+    target.search=new URLSearchParams(air?weather.airQuery(p):weather.query(p))
   }else{
     const m=pathname.match(/^\/planet\/latest\/14\/(\d{1,5})\/(\d{1,5})\.pbf$/)
     if(!m||+m[1]>=16384||+m[2]>=16384)return null
@@ -117,7 +118,7 @@ function create(fetcher=fetch,opts={}){
         return answer(200,JSON.stringify(data),'application/json',{'X-Cache':'miss','X-Cache-Age':'0'})
       }
       const isTile=target.pathname.endsWith('.pbf')
-      const r=await fetcher(target,{redirect:'error',signal:AbortSignal.timeout(8500),headers:{'user-agent':'QingYuCityWeather/0.1'}})
+      const r=await fetcher(target,{redirect:'error',signal:AbortSignal.timeout(8500),headers:{'user-agent':'WeatherCity/0.1'}})
       if(!r.ok){
         note({event:'upstream_error',route:routeKind,status:r.status})
         const code=[400,404].includes(r.status)?r.status:r.status===429?429:502
@@ -143,6 +144,6 @@ function create(fetcher=fetch,opts={}){
 if(require.main===module){
   const port=Number(process.env.PORT)||8088
   const log=process.env.GATEWAY_LOG==='silent'?null:line=>console.log(JSON.stringify(line))
-  create(fetch,{log}).listen(port,'127.0.0.1',()=>console.log('QingYu gateway listening on 127.0.0.1:'+port))
+  create(fetch,{log}).listen(port,'127.0.0.1',()=>console.log('Weather City gateway listening on 127.0.0.1:'+port))
 }
 module.exports={upstream,create,lru}

@@ -1,4 +1,4 @@
-const {stage}=require('./scene')
+const {stage,unit}=require('./scene')
 const {theme,seed,mix}=require('./tone')
 const {model,round}=require('./geometry')
 const TAU=2*Math.PI
@@ -123,6 +123,7 @@ function create(canvas,width,height,dpr,offscreen) {
   let cache=null,cc=null,snapshot=null,sc=null,fade=0,duration=520,painted=false
   let active=false,token=null,dirty=true,scene=null,f=null,t=null,paused=false,dead=false
   let angle=.56,zoom=1,targetA=angle,targetZ=zoom,velocity=0,lastDrag=null,drag=false,motion=false
+  let panX=0,panY=0
   let elapsed=0,lastTime=null,lastDraw=null,quality=1,debt=0,good=0,wasFast=false,cap=0
   let previousCity=null,previousTiles=null,key='',frames=0,modelFrames=0,lowFrames=0
   // 静止降帧：无交互 5 秒后默认 30fps（仅省电，不改变画面；任何交互立即恢复）。
@@ -148,7 +149,7 @@ function create(canvas,width,height,dpr,offscreen) {
     const fast=motion||!cc
     if(cc&&(dirty||wasFast!==fast)){
       cc.clearRect(0,0,width,height)
-      stage(cc,width,height,scene,f,angle,zoom,fast);modelFrames++
+      stage(cc,width,height,scene,f,angle,zoom,fast,panX,panY);modelFrames++
     }
     if(cache){
       c.globalAlpha=opacity
@@ -156,7 +157,7 @@ function create(canvas,width,height,dpr,offscreen) {
       catch(e){cache=null;cc=null;quality=.55}
     }
     c.globalAlpha=1
-    if(!cache){stage(c,width,height,scene,f,angle,zoom,true);modelFrames++}
+    if(!cache){stage(c,width,height,scene,f,angle,zoom,true,panX,panY);modelFrames++}
     dirty=false;wasFast=fast
     atmosphere(c,width,height,t,f,tm,quality*(fast ? .62 : 1),opacity)
     if(snapshot&&fade>0){
@@ -225,6 +226,12 @@ function create(canvas,width,height,dpr,offscreen) {
   }
   function refresh(){dirty=true;schedule()}
   function cut(){drag=false;velocity=0;lastDrag=null}
+  // Limit the focal point in model space, so even a diagonal drag keeps the city in view.
+  function position(x,y){
+    const limit=Math.max(0,targetZ-1)*unit(width,height)*53
+    const k=limit?Math.max(1,Math.hypot(x,y/.6)/limit):1
+    panX=limit?x/k:0;panY=limit?y/k:0
+  }
   return {
     update(city,weather,tiles){
       if(dead)return
@@ -235,7 +242,7 @@ function create(canvas,width,height,dpr,offscreen) {
       if(geo||key!==newKey)snapshotFrame(cityChanged?360:520)
       if(geo){
         scene=model(city,tiles);previousCity=city;previousTiles=tiles
-        if(cityChanged){cut();targetA=angle=.56;targetZ=zoom=1;motion=false}
+        if(cityChanged){cut();targetA=angle=.56;targetZ=zoom=1;panX=panY=0;motion=false}
       }
       f=weather;t=next
       if(geo||newKey!==key)refresh()
@@ -259,10 +266,27 @@ function create(canvas,width,height,dpr,offscreen) {
       targetA+=delta;refresh()
     },
     magnify(factor){
-      if(!Number.isFinite(factor)||factor<=0)return
-      markActive();velocity=0;fade=0;targetZ=round(targetZ*factor,.71,1.58);refresh()
+      if(!Number.isFinite(factor)||factor<=0)return targetZ
+      const before=targetZ
+      targetZ=round(targetZ*factor,.7,4)
+      position(panX*targetZ/before,panY*targetZ/before)
+      markActive();velocity=0;fade=0;refresh()
+      return targetZ
     },
-    reset(){markActive();cut();fade=0;targetA=angle+Math.atan2(Math.sin(.56-angle),Math.cos(.56-angle));targetZ=1;refresh()},
+    pan(dx,dy){
+      if(!Number.isFinite(dx)||!Number.isFinite(dy)||targetZ<=1)return
+      position(panX+dx,panY+dy);markActive();velocity=0;fade=0;refresh()
+    },
+    camera(){
+      const size=unit(width,height)
+      return {angle:targetA,zoom:targetZ,x:panX/size,y:panY/size}
+    },
+    restore(view){
+      angle=targetA=view.angle;zoom=targetZ=view.zoom
+      const size=unit(width,height)
+      position(view.x*size,view.y*size);refresh()
+    },
+    reset(){markActive();cut();fade=0;targetA=angle+Math.atan2(Math.sin(.56-angle),Math.cos(.56-angle));targetZ=1;panX=panY=0;refresh()},
     pause(value){
       markActive();paused=!!value
       if(paused){cut();fade=0;angle=targetA;zoom=targetZ;motion=false}
@@ -275,7 +299,7 @@ function create(canvas,width,height,dpr,offscreen) {
       for(const layer of [cache,snapshot])if(layer){layer.width=1;layer.height=1}
       cache=cc=snapshot=sc=scene=previousCity=previousTiles=null
     },
-    stats(){return {frames,modelFrames,lowFrames,quality,cap,angle,zoom,elapsed,fade,active,paused,idle,scheduled:token!==null}},
+    stats(){return {frames,modelFrames,lowFrames,quality,cap,angle,zoom,panX,panY,elapsed,fade,active,paused,idle,scheduled:token!==null}},
     render
   }
 }

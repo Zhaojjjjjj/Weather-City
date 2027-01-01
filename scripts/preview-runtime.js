@@ -1,6 +1,7 @@
 const previewLive=new URLSearchParams(window.location.search).get('previewLive')==='1'
 require('config').startInDemo=!previewLive
 let page,frame=document.querySelector('#frame'),queued=false,ready=false
+const touches=new Map()
 const canvas=document.createElement('canvas')
 canvas.requestAnimationFrame=callback=>window.requestAnimationFrame(callback)
 canvas.cancelAnimationFrame=token=>window.cancelAnimationFrame(token)
@@ -22,6 +23,7 @@ function H(tag,attrs,kids){
     if(k==='focus'||k.includes('touch')||k.startsWith('scroll-')||k==='enhanced'||(k==='type'&&tag==='canvas'))continue
     if(k==='style')node.style.cssText=val
     else node.setAttribute(k,val)
+    if(k==='aria-label'&&node.dataset.tap)node.setAttribute('title',val)
   }
   for(const child of kids)if(child)node.appendChild(child)
   return node
@@ -31,16 +33,36 @@ function render(){
   const oldInput=frame.querySelector('input')
   const hadFocus=oldInput&&document.activeElement===oldInput
   const position=hadFocus?oldInput.selectionStart:null
-  const scroll=frame.querySelector('.hours')?.scrollLeft||0,results=frame.querySelector('.search-scroll')?.scrollTop||0
+  const tracks=['.hours','.days','.detail-hours']
+  const scroll=tracks.map(s=>frame.querySelector(s)?.scrollLeft||0),results=frame.querySelector('.search-scroll')?.scrollTop||0
+  const previous=frame.querySelector('.selected')?.id
   const [view]=tree(page.data)
   frame.replaceChildren(view)
-  if(frame.querySelector('.hours'))frame.querySelector('.hours').scrollLeft=scroll
+  for(const id of touches.keys()){
+    try{canvas.setPointerCapture(id)}catch{touches.delete(id)}
+  }
+  tracks.forEach((s,i)=>{const track=frame.querySelector(s);if(track)track.scrollLeft=scroll[i]})
+  const active=frame.querySelector('.selected'),hours=frame.querySelector('.hours')
+  if(active&&hours&&active.id!==previous&&active.getBoundingClientRect){
+    const a=active.getBoundingClientRect(),b=hours.getBoundingClientRect()
+    if(a.left<b.left||a.right>b.right)hours.scrollLeft+=a.left-b.left-(b.width-a.width)/2
+  }
   if(frame.querySelector('.search-scroll'))frame.querySelector('.search-scroll').scrollTop=results
   const input=frame.querySelector('input')
   if(input&&(hadFocus||!oldInput&&window.innerWidth>600)){input.focus({preventScroll:true});if(position!=null)input.setSelectionRange(position,position)}
 }
-function Page(def){page=def;page.setData=function(values){Object.assign(page.data,values);if(!queued&&ready){queued=true;queueMicrotask(render)}}}
+function Page(def){page=def;page.setData=function(values,done){
+  Object.assign(page.data,values)
+  if(!queued&&ready){queued=true;queueMicrotask(render)}
+  if(done)queueMicrotask(done)
+  if('expanded' in values&&window.parent!==window)window.parent?.postMessage({type:'city-view',expanded:values.expanded},'*')
+}}
 const wx={
+  onNetworkStatusChange(cb){
+    const online=()=>cb({isConnected:true})
+    window.addEventListener('online',online)
+    return ()=>window.removeEventListener?.('online',online)
+  },
   getWindowInfo:()=>({windowWidth:frame.clientWidth,pixelRatio:window.devicePixelRatio,statusBarHeight:14}),
   getMenuButtonBoundingClientRect:()=>({height:37,top:22,left:frame.clientWidth-63}),
   getStorageSync:key=>JSON.parse(localStorage.getItem('preview/'+key)||'null'),
@@ -63,9 +85,15 @@ function start(){
   window.addEventListener('pagehide',()=>page.onHide())
   window.addEventListener('pageshow',()=>page.onShow())
   window.addEventListener('resize',()=>page.onResize())
-  const touches=new Map()
+  window.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&page.data.expanded&&!page.data.info&&!page.data.showModes&&!page.data.searching)page.toggleExpand()
+  })
   canvas.onpointerdown=e=>{touches.set(e.pointerId,e);canvas.setPointerCapture(e.pointerId);page.touchStart({touches:[...touches.values()]})}
   canvas.onpointermove=e=>{if(touches.has(e.pointerId)){touches.set(e.pointerId,e);page.touchMove({touches:[...touches.values()]})}}
-  canvas.onpointerup=canvas.onpointercancel=e=>{touches.delete(e.pointerId);page.touchEnd();if(touches.size)page.touchStart({touches:[...touches.values()]})}
-  canvas.onwheel=e=>{e.preventDefault();page._engine?.magnify(Math.exp(-e.deltaY*.0013))}
+  canvas.onpointerup=canvas.onpointercancel=e=>{touches.delete(e.pointerId);page.touchEnd({touches:[...touches.values()]})}
+  canvas.onwheel=e=>{
+    e.preventDefault()
+    const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1)
+    page.zoomBy(Math.exp(-pixels*(e.ctrlKey ? .01 : .0025)))
+  }
 }

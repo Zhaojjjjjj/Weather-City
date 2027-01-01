@@ -1,6 +1,6 @@
 {
-  "description": "晴屿 · 微缩城市天气小程序",
-  "projectname": "weather-city",
+  "description": "小城知雨 · 微缩城市天气小程序",
+  "projectname": "小城知雨",
   "compileType": "miniprogram",
   "miniprogramRoot": "miniprogram/",
   "appid": "wx5cb19c251351c841",

@@ -2,7 +2,7 @@
   "pages": ["pages/home/home"],
   "window": {
     "navigationStyle": "custom",
-    "navigationBarTitleText": "晴屿 · 城市天气",
+    "navigationBarTitleText": "小城知雨 · 城市天气",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#e1f2f4"
   },

@@ -26,10 +26,11 @@ function loadFavorites(store,lookup){
   return restore(read(store,FAVORITES),lookup).slice(0,FAVORITES_MAX)
 }
 function toggleFavorite(store,p,lookup){
-  const list=restore(read(store,FAVORITES),lookup)
+  const list=loadFavorites(store,lookup)
   const exists=list.some(r=>r.id===p.id)
-  const next=exists?list.filter(r=>r.id!==p.id):[p,...list].slice(0,FAVORITES_MAX)
-  write(store,FAVORITES,next)
+  if(!exists&&list.length>=FAVORITES_MAX)return {list,error:'收藏已满，请先移除一个城市'}
+  const next=exists?list.filter(r=>r.id!==p.id):[p,...list]
+  if(!write(store,FAVORITES,next))return {list,error:'收藏保存失败，请检查本地存储'}
   return {list:next,added:!exists}
 }
 function isFavorite(store,p){return loadFavorites(store).some(r=>r.id===p.id)}
