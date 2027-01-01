@@ -1,6 +1,6 @@
 {
-  "description": "小城知雨 · 微缩城市天气小程序",
-  "projectname": "小城知雨",
+  "description": "TinySky · 微缩城市天气小程序",
+  "projectname": "TinySky",
   "compileType": "miniprogram",
   "miniprogramRoot": "miniprogram/",
   "appid": "wx5cb19c251351c841",

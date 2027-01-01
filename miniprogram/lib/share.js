@@ -20,9 +20,9 @@ function read(query={}){
 }
 
 function write(place,point,active,demo,mode,cached){
-  if(!place)return {title:'小城知雨 · 微缩城市天气',query:''}
+  if(!place)return {title:'TinySky · 微缩城市天气',query:''}
   const kind=demo?'演示':active?(cached?'缓存预报':'逐时预报'):cached?'缓存天气':point?'当前天气':'城市天气'
-  const title=place.name+' · '+kind+(point?' '+point.clock+' '+point.temp+'° '+point.label:'')+' | 小城知雨'
+  const title=place.name+' · '+kind+(point?' '+point.clock+' '+point.temp+'° '+point.label:'')+' | TinySky'
   const args={city:place.id}
   if(/^geo\d{1,16}$/.test(place.id))Object.assign(args,{name:place.name,lat:place.lat,lon:place.lon,country:place.country||'',cc:place.countryCode||''})
   if((active||demo)&&point)args.time=point.time

@@ -293,7 +293,7 @@ function fakeWeather(temp=20,code=0){
   {
     const {p,storeMem, calls}=createPage({city:'p0',demo:'1'})
     const tap=index=>({currentTarget:{dataset:{index}}})
-    assert.match(p.onShareAppMessage().title,/小城知雨/)
+    assert.match(p.onShareAppMessage().title,/TinySky/)
     p.chooseDay(tap(1))
     assert.equal(p.data.detailDay.day,'明天')
     assert.equal(p.data.detailDay.uv,2)

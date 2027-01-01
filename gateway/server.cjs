@@ -144,6 +144,6 @@ function create(fetcher=fetch,opts={}){
 if(require.main===module){
   const port=Number(process.env.PORT)||8088
   const log=process.env.GATEWAY_LOG==='silent'?null:line=>console.log(JSON.stringify(line))
-  create(fetch,{log}).listen(port,'127.0.0.1',()=>console.log('Weather City gateway listening on 127.0.0.1:'+port))
+  create(fetch,{log}).listen(port,'127.0.0.1',()=>console.log('TinySky gateway listening on 127.0.0.1:'+port))
 }
 module.exports={upstream,create,lru}

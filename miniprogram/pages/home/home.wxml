@@ -7,7 +7,7 @@
     </view>
     <view class="fav {{isFavorite?'on':''}}" bindtap="toggleFavorite" role="button" aria-label="{{isFavorite?'取消收藏':'收藏城市'}}">{{isFavorite?'★':'☆'}}</view>
   </view>
-  <view class="location"><text>{{city.province?city.province:city.country}}</text><text wx:if="{{city.spot}}"> · {{city.spot}}</text><text class="brand">小城知雨</text></view>
+  <view class="location"><text>{{city.province?city.province:city.country}}</text><text wx:if="{{city.spot}}"> · {{city.spot}}</text><text class="brand">TinySky</text></view>
   <view class="storage-notice" wx:if="{{storageError&&!searching}}" bindtap="openSearch">{{storageError}} · 管理城市</view>
   <view class="readout">
     <view class="temperature">{{point?point.temp:'–'}}<text class="degree">°</text></view>
@@ -90,7 +90,7 @@
     <view class="period-status" wx:if="{{!demo&&!active&&availability.air.status==='unavailable'}}">空气质量 · 暂不可用</view>
     <view class="period-status" wx:if="{{!point&&air}}">空气质量 · {{availability.air.label}} · {{air.aqi}} {{air.label}}</view>
   </view>
-  <view class="credit" bindtap="showInfo"><text>小城知雨 · {{demo?'示例数据':provider}} · 数据说明 ⓘ</text>
+  <view class="credit" bindtap="showInfo"><text>TinySky · {{demo?'示例数据':provider}} · 数据说明 ⓘ</text>
     <text class="weather-credit" wx:if="{{credits}}">{{credits}}</text>
     <text class="map-credit" wx:if="{{mapLive}}">OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors</text>
   </view>
@@ -138,7 +138,7 @@
 
   <view class="veil" wx:if="{{info}}" bindtap="hideInfo">
     <view class="sheet" catchtap="nop">
-      <view class="sheet-head"><text>关于小城知雨</text><view class="cancel" bindtap="hideInfo">关闭</view></view>
+      <view class="sheet-head"><text>关于 TinySky</text><view class="cancel" bindtap="hideInfo">关闭</view></view>
       <text class="about">天气参考点：{{city.name}} {{city.spot}}（{{city.lat}}, {{city.lon}}）。放大街区不会改变天气查询位置。</text>
       <text class="about">{{mapDetail}}。地标为艺术造型，模型不作导航依据。</text>
       <view class="map-retry" wx:if="{{mapStatus==='unavailable'}}" bindtap="retryMap">重新加载地图</view>
